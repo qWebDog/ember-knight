@@ -123,7 +123,7 @@
     if(dyeSlots.includes(slot)&&dyeIds.includes(dye)&&dye!=='original'
       &&itemId!=='none'){
       return 'assets/equipment/icons/dyes/'+classId+'/'+slot+'/'+itemId
-        +(colored?'/'+color:'/')+dye+'.png';
+        +(colored?'/'+color:'')+'/'+dye+'.png';
     }
     return 'assets/equipment/icons/'+classId+'/'+slot+'/'+itemId
       +(colored?'/'+color:'')+'.png';
