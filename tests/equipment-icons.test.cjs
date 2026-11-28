@@ -5,6 +5,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const data=require('../dist/equipment.js');
 const dist=path.resolve(__dirname,'../dist');
+const colors=['sand','forest','blue','red','purple','gray'];
+// These portraits retain their base outfit-color directory in the icon build.
+const coloredItems=[
+  ['sword','armor','basic'],['sword','cape','tattered'],['sword','cape','solid'],
+  ['bow','helmet','basic'],['bow','cape','tattered'],['bow','cape','solid'],
+  ['wand','armor','basic'],['wand','helmet','basic'],['wand','cape','tattered'],['wand','cape','solid']
+];
 
 test('all three classes have transparent LPC item portrait paths for every selectable item',()=>{
   let total=0;
@@ -47,6 +54,55 @@ test('original shirt and hood colors track the currently selected hero outfit',(
   assert.match(data.itemIconPath('wand','armor','basic','bad-color'),/\/sand\.png$/);
 });
 
+test('dyed shirts, hoods and capes resolve separate outfit-color and dye directories for all classes',()=>{
+  for(const [classId,slot,item] of coloredItems)
+    for(const outfitColor of colors)
+      for(const dye of colors){
+        const expected=path.posix.join('assets/equipment/icons/dyes',classId,slot,item,outfitColor,dye+'.png');
+        assert.equal(data.itemIconPath(classId,slot,item,outfitColor,dye),expected);
+      }
+  assert.equal(data.itemIconPath('sword','armor','basic','sand','red'),
+    'assets/equipment/icons/dyes/sword/armor/basic/sand/red.png');
+});
+
+test('non-color-dependent equipment omits the outfit-color directory and undyeable items keep original icons',()=>{
+  const independent=[
+    ['sword','helmet','iron'],['sword','helmet','royal'],['sword','armor','iron'],['sword','armor','royal'],
+    ['bow','helmet','iron'],['bow','helmet','royal'],['bow','armor','basic'],['bow','armor','iron'],['bow','armor','royal'],
+    ['wand','helmet','iron'],['wand','helmet','royal'],['wand','armor','iron'],['wand','armor','royal']
+  ];
+  for(const [classId,slot,item] of independent)
+    for(const outfitColor of colors)
+      for(const dye of colors)
+        assert.equal(data.itemIconPath(classId,slot,item,outfitColor,dye),
+          path.posix.join('assets/equipment/icons/dyes',classId,slot,item,dye+'.png'));
+  for(const classId of ['sword','bow','wand'])
+    for(const slot of ['weapon','shield'])
+      for(const item of data.catalogForClass(classId)[slot])
+        for(const dye of colors)
+          assert.equal(data.itemIconPath(classId,slot,item.id,'purple',dye),
+            path.posix.join('assets/equipment/icons',classId,slot,item.id+'.png'));
+  for(const slot of ['helmet','cape'])
+    assert.equal(data.itemIconPath('sword',slot,'none','purple','red'),
+      `assets/equipment/icons/sword/${slot}/none.png`);
+});
+
+test('invalid outfit colors fall back to sand while invalid dyes retain the original portrait',()=>{
+  for(const [classId,slot,item] of coloredItems){
+    assert.equal(data.itemIconPath(classId,slot,item,'invalid-color','red'),
+      path.posix.join('assets/equipment/icons/dyes',classId,slot,item,'sand/red.png'));
+    assert.equal(data.itemIconPath(classId,slot,item,undefined,'blue'),
+      path.posix.join('assets/equipment/icons/dyes',classId,slot,item,'sand/blue.png'));
+    for(const dye of ['original','invalid-dye',null,undefined])
+      assert.equal(data.itemIconPath(classId,slot,item,'forest',dye),
+        path.posix.join('assets/equipment/icons',classId,slot,item,'forest.png'));
+  }
+  for(const [classId,slot,item] of [
+    ['missing','armor','basic'],['sword','missing','basic'],['wand','helmet','missing'],
+    ['bow','companion','wolf'],['sword','__proto__','none']
+  ])assert.equal(data.itemIconPath(classId,slot,item,'sand','red'),null);
+});
+
 test('item buttons contain only a real image and the name, never a color swatch or descriptive subtitle',()=>{
   const js=fs.readFileSync(path.join(dist,'equipment-ui.js'),'utf8');
   const css=fs.readFileSync(path.join(dist,'equipment.css'),'utf8');
@@ -64,8 +120,9 @@ test('item buttons contain only a real image and the name, never a color swatch 
   assert.match(js,/aria-pressed/);
 });
 
-test('the Pages build generates nonempty transparent LPC portraits for every displayed item',()=>{
-  if(process.env.EMBER_EQUIPMENT_ICONS_BUILT!=='1')return;
+test('the Pages build generates nonempty transparent LPC portraits for every displayed item',{
+  skip:process.env.EMBER_EQUIPMENT_ICONS_BUILT!=='1'
+},()=>{
   const folder=path.join(dist,'assets/equipment/icons');
   const manifest=JSON.parse(fs.readFileSync(path.join(folder,'manifest.json'),'utf8'));
   assert.equal(manifest.iconSize,64);
@@ -81,10 +138,15 @@ test('the Pages build generates nonempty transparent LPC portraits for every dis
     assert.equal(png.readUInt32BE(20),64,row.path);
     assert.ok(png.length>150,'unexpected empty asset: '+row.path);
   }
+  const requested=new Set();
   for(const cls of ['sword','bow','wand'])
     for(const slot of ['helmet','armor','weapon','shield','cape'])
-      for(const item of data.catalogForClass(cls)[slot]){
-        const ref=data.itemIconPath(cls,slot,item.id,'sand');
-        assert.ok(included.has(ref),'missing item portrait: '+ref);
-      }
+      for(const item of data.catalogForClass(cls)[slot])
+        for(const outfitColor of colors)
+          for(const dye of ['original',...colors]){
+            const ref=data.itemIconPath(cls,slot,item.id,outfitColor,dye);
+            assert.ok(included.has(ref),'missing item portrait: '+ref);
+            requested.add(ref);
+          }
+  assert.equal(requested.size,531,'the runtime catalog must cover the complete generated icon manifest');
 });

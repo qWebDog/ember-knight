@@ -67,7 +67,16 @@ test('the actual panel selects three distinct branches and exposes only the avai
  const ui=createPanel({gold:30});assert.equal(ui.node('.skills-title p').textContent.trim(),'ВОИН');assert.equal(ui.node('[data-skill-hero-level]').textContent,'7');assert.equal(ui.node('[data-skill-gold]').textContent,'30');
  const cases=[['power','attack','Сила удара','+2 к урону'],['vitality','defense','Стойкость','+20 к максимуму здоровья'],['tempo','control','Натиск','+5% к скорости атаки']];
  for(const [id,branch,name,benefit]of cases){ui.clickSkill(id);assert.equal(ui.root.dataset.selected,id);assert.equal(ui.node('#skill-detail').dataset.branch,branch);assert.equal(ui.node('[data-skill-name]').textContent,name);assert.match(ui.node('[data-skill-benefit]').textContent,new RegExp(benefit.replace(/[+%]/g,'\\$&')));assert.equal(ui.node('#skill-upgrade').dataset.upgrade,id);assert.equal(ui.node('[data-skill-price]').textContent,'10');assert.equal(ui.node('[data-skill-rank]').textContent,'Уровень 0/5');for(const [other]of cases)assert.equal(ui.node(`[data-skill-id="${other}"]`).getAttribute('aria-pressed'),String(other===id));}
- const future=ui.root.querySelectorAll('[data-skill-future]');assert.equal(future.length,6);for(const node of future){if(node.dataset.skillId==='shieldBash'||node.dataset.skillId?.startsWith('sword')){assert.equal(node.disabled,false);assert.ok(node.classList.contains('is-locked'));continue;}assert.equal(node.disabled,true);assert.match(node.getAttribute('aria-label'),/скоро/i);node.click();}assert.equal(ui.root.dataset.selected,'tempo');
+ const future=ui.root.querySelectorAll('[data-skill-future]');assert.equal(future.length,6);
+ assert.deepEqual(future.map(node=>node.dataset.skillId),['swordThrust','swordOverhead','shieldBash','strongShield','bloodlust','frenzy']);
+ for(const node of future){
+  const id=node.dataset.skillId;
+  assert.equal(node.disabled,false,`${id} is selectable to inspect its prerequisite`);
+  assert.equal(ui.store.quote(id).reason,'locked');assert.ok(node.classList.contains('is-locked'));
+  node.click();assert.equal(ui.root.dataset.selected,id);assert.equal(ui.node('#skill-upgrade').disabled,true);
+  assert.equal(ui.node('#skill-upgrade').dataset.state,'locked');assert.match(ui.node('[data-skill-benefit]').textContent,/Требуется:.*III/);
+ }
+ ui.clickSkill('tempo');assert.equal(ui.root.dataset.selected,'tempo');
  const tabs=ui.root.querySelectorAll('[data-skill-tab]');assert.equal(tabs.length,3);assert.equal(tabs[0].getAttribute('aria-current'),'page');assert.deepEqual(tabs.slice(1).map(tab=>tab.disabled),[true,true]);
  assert.equal(ui.controller.select('shadow'),false);assert.equal(ui.root.dataset.selected,'tempo');
 });
@@ -229,6 +238,52 @@ test('Archer rank descriptions show the actual next rank and maximum',()=>{const
 test('shield bash opens after Vitality III and persists independently of other classes',()=>{
  const ui=createPanel({gold:100,levels:{vitality:3}});ui.clickSkill('shieldBash');assert.equal(ui.node('#skill-upgrade').disabled,false);ui.upgrade();assert.equal(ui.store.quote('shieldBash').level,1);assert.equal(ui.store.getStats().warriorShieldBash,1);
  const restored=createPanel({saved:JSON.parse(ui.storage.get('ember.progress.v1'))});assert.equal(restored.store.quote('shieldBash').level,1);
+});
+
+test('Warrior defense and rage nodes unlock only after their own rank-three prerequisites',()=>{
+ const cases=[
+  ['strongShield',{vitality:2},'vitality'],
+  ['bastion',{vitality:3,shieldBash:3,strongShield:2},'strongShield'],
+  ['bloodlust',{tempo:2},'tempo'],
+  ['frenzy',{tempo:3,bloodlust:2},'bloodlust']
+ ];
+ for(const [id,levels,parent]of cases){
+  const ui=createPanel({gold:1000,levels}),node=ui.node(`[data-skill-id="${id}"]`);
+  assert.equal(node.hidden,false);assert.equal(node.disabled,false);
+  ui.clickSkill(id);assert.equal(ui.root.dataset.selected,id);assert.equal(ui.store.quote(id).reason,'locked');
+  assert.equal(ui.node('#skill-upgrade').disabled,true);assert.match(ui.node('[data-skill-benefit]').textContent,/III/);
+  const before=clean(ui.store.getState());ui.upgrade();assert.deepEqual(clean(ui.store.getState()),before);
+  ui.clickSkill(parent);ui.upgrade();assert.equal(ui.store.quote(parent).level,3);
+  ui.clickSkill(id);assert.equal(ui.store.quote(id).canBuy,true);assert.equal(ui.node('#skill-upgrade').disabled,false);
+  ui.upgrade();assert.equal(ui.store.quote(id).level,1);assert.equal(node.classList.contains('is-locked'),false);
+ }
+});
+
+test('Archer Evasion displays the real 10–50% chance at every rank, cooldown and counter-shot',()=>{
+ const {createBattle}=require('../dist/combat.js');
+ for(let rank=1;rank<=5;rank++){
+  const ui=createPanel({classId:'bow',gold:1000,saved:{version:1,gold:1000,levels:{},archerLevels:{quickdraw:3,evasion:rank-1}}});
+  ui.clickSkill('evasion');
+  assert.equal(ui.node('[data-skill-benefit]').textContent,`Следующий уровень: ${rank*10}% · КД 2 с · ответный выстрел`);
+  ui.upgrade();assert.equal(ui.store.getStats().archer_evasion,rank);
+  if(rank===5){
+   assert.equal(ui.node('[data-skill-benefit]').textContent,'50% · КД 2 с · ответный выстрел · Максимум');
+   assert.equal(ui.node('#skill-upgrade').disabled,true);
+  }
+  // Tie each displayed chance to the real engine boundary, rather than another
+  // copy of the UI's percentage formula. The incoming archer is the first roll.
+  for(const [roll,dodges]of [[rank/10-.001,true],[rank/10,false]]){
+   const battle=createBattle({heroWeapon:'bow',heroProjectile:'arrow',heroDamage:1,heroMaxHp:10000,archer_evasion:rank,dodgeRandom:()=>roll});
+   const events=battle.advance(1.8);
+   assert.equal(events.some(event=>event.skill==='evasion'),dodges,`displayed ${rank*10}% threshold`);
+   assert.equal(events.find(event=>event.type==='attack'&&event.sourceId==='archer1').damage,dodges?0:7);
+  }
+ }
+ const battle=createBattle({heroWeapon:'bow',heroProjectile:'arrow',heroDamage:1,heroMaxHp:10000,archer_evasion:5,dodgeRandom:()=>0});
+ const events=battle.advance(9),dodges=events.filter(event=>event.skill==='evasion');
+ assert.ok(dodges.length>1);assert.ok(dodges.every((event,index)=>!index||event.at-dodges[index-1].at>=2));
+ assert.deepEqual(events.filter(event=>event.type==='attack'&&event.sourceId==='archer1').map(event=>event.damage),[0,7,0,7,0]);
+ for(const dodge of dodges)assert.ok(events.some(event=>event.type==='arrowLaunch'&&event.dodgeShot&&Math.abs(event.at-dodge.at-.355)<1e-6),'each successful dodge launches its counter-shot');
 });
 
 

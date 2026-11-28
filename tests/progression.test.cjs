@@ -23,8 +23,21 @@ test('UMD works in a browser without DOM and the catalog exposes all three branc
   assert.equal(typeof window.EmberProgression.createStore, 'function');
   assert.equal(window.EmberProgression.createStore().awardGold(10).ok, true);
   assert.deepEqual(catalog.map(item => [item.id,item.branch,item.name,item.maxLevel]), [
-    ['power','attack','Сила удара',5],['vitality','defense','Стойкость',5],['tempo','control','Натиск',5],['shieldBash','defense','Удар щитом',5],['swordThrust','attack','Колющий удар',5],['swordOverhead','attack','Удар сверху',5],['swordDouble','attack','Двойной удар',5],['swordCleave','attack','Круговое рассечение',5],['swordMaster','attack','Мастер меча',5]
+    ['power','attack','Сила удара',5],
+    ['vitality','defense','Стойкость',5],
+    ['tempo','control','Натиск',5],
+    ['frenzy','control','Неистовство',5],
+    ['bloodlust','control','Жажда крови',5],
+    ['shieldBash','defense','Удар щитом',5],
+    ['strongShield','defense','Крепкий щит',5],
+    ['bastion','defense','Оплот',5],
+    ['swordThrust','attack','Колющий удар',5],
+    ['swordOverhead','attack','Удар сверху',5],
+    ['swordDouble','attack','Двойной удар',5],
+    ['swordCleave','attack','Круговое рассечение',5],
+    ['swordMaster','attack','Мастер меча',5]
   ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(window.EmberProgression.catalog)),catalog);
   assert.ok(Object.isFrozen(catalog) && catalog.every(Object.isFrozen));
 });
 

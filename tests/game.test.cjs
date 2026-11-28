@@ -143,7 +143,8 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
   class ImageStub {
     set src(value) {
       this.path = value;
-      const data = fs.readFileSync(path.join(dist, value));
+      const inline=value.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+      const data = inline ? Buffer.from(inline[1],'base64') : fs.readFileSync(path.join(dist, value));
       if(value.endsWith('.svg')){
         const svg=data.toString('utf8'),size=svg.match(/<svg[^>]+width="(\d+)"[^>]+height="(\d+)"/);assert.ok(size);
         this.width=this.naturalWidth=Number(size[1]);this.height=this.naturalHeight=Number(size[2]);
@@ -204,14 +205,20 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
   };
   vm.runInContext(gameSource, context, {filename:'game.js'});
 
-  async function flushPromises() { for (let i=0; i<12; i++) await Promise.resolve(); }
+  // One event-loop turn drains the complete promise queue, including nested
+  // await/Promise.all continuations that can enqueue the next asset group.
+  function flushPromises() { return new Promise(resolve=>setImmediate(resolve)); }
   async function loadNextImage() {
     assert.ok(pendingImages.length, 'expected pending image');
     pendingImages.shift().onload(); await flushPromises();
   }
   async function loadAllImages() {
-    while (pendingImages.length) await loadNextImage();
-    await flushPromises();
+    do {
+      while (pendingImages.length) await loadNextImage();
+      await flushPromises();
+    } while (pendingImages.length);
+    assert.notEqual(node('#battle-state').textContent,'Загрузка боя','all queued image callbacks must settle the startup gate');
+    assert.notEqual(node('#battle-state').textContent,'Ошибка загрузки',node('#status').textContent);
   }
   function frame(milliseconds = 100) {
     now += milliseconds;
@@ -847,13 +854,20 @@ test('reduced motion keeps a static ice indicator for the same gameplay lifetime
 });
 
 
-// The road's approved 1254-pixel artwork has a conservative usable inner band
-// from source Y=958 to1098. Project physical feet through the actual background
-// transform rather than duplicating the controller's lane-step formula.
+// Project physical feet into the actual background asset and its clear road
+// band, independently of the controller's lane-step and cover calculations.
 function roadProjection(ui){
- const art=ui.node('.battle-landscape'),size=Number.parseFloat(art.style.backgroundSize),top=Number.parseFloat(art.style.backgroundPosition.split(' ')[1]);
- const png=fs.readFileSync(path.join(dist,'assets/battlefield-forest.png')),sourceWidth=png.readUInt32BE(16);
- return {scale:size/sourceWidth,top};
+ const art=ui.node('.battle-landscape'),[width,height]=art.style.backgroundSize.split(' ').map(Number.parseFloat),top=Number.parseFloat(art.style.backgroundPosition.split(' ')[1]);
+ const css=fs.readFileSync(path.join(dist,'game.css'),'utf8'),source=css.match(/\.battle-landscape\{[^}]*background:url\(['"]?([^'")]+)/)?.[1];
+ assert.ok(source,'the projection must use the currently displayed background');
+ const webp=fs.readFileSync(path.join(dist,source));
+ assert.equal(webp.toString('ascii',0,4),'RIFF');assert.equal(webp.toString('ascii',8,12),'WEBP');
+ // Read the actual VP8 frame dimensions, independently of the renderer's
+ // cover/anchor calculations. This approved art has a clear road at y410–595.
+ assert.equal(webp.toString('ascii',12,16),'VP8 ');assert.deepEqual([...webp.subarray(23,26)],[0x9d,0x01,0x2a]);
+ const sourceWidth=webp.readUInt16LE(26)&0x3fff,sourceHeight=webp.readUInt16LE(28)&0x3fff;
+ almost(width/height,sourceWidth/sourceHeight,1e-9,'the background keeps its native aspect ratio');
+ return {scale:width/sourceWidth,top};
 }
 function sourceFoot(ui,id){const {scale,top}=roadProjection(ui);return (ui.footY(id)-top)/scale;}
 function roadCenterSource(ui){const {scale,top}=roadProjection(ui),offset=Number.parseFloat(ui.node('[data-fighter="hero"]').style['--lane-offset'])||0;return (ui.footY('hero')-offset-top)/scale;}
@@ -889,11 +903,11 @@ test('five configured depth lanes are ordered, distinct and remain inside the ap
   assert.ok(Number(ui.node('.battlefield').dataset.laneStep)>0);
   for(const [id,lane]of Object.entries(expected)){
    assert.equal(Number(ui.node(`[data-fighter="${id}"]`).dataset.defaultLane),lane);assert.equal(ui.depth(id),lane);
-   const foot=sourceFoot(ui,id);assert.ok(foot>=958-1e-6&&foot<=1098+1e-6,`${id} must stand inside the real road (${foot})`);
+   const foot=sourceFoot(ui,id);assert.ok(foot>=410-1e-6&&foot<=595+1e-6,`${id} must stand inside the real road (${foot})`);
   }
   const ordered=ui.actorIds.slice().sort((a,b)=>ui.depth(a)-ui.depth(b)),feet=ordered.map(id=>ui.footY(id));
   assert.equal(new Set(feet).size,5);for(let index=1;index<feet.length;index++)assert.ok(feet[index]>feet[index-1]);
-  assert.ok(feet.at(-1)-feet[0]<=48+1e-6);almost(roadCenterSource(ui),1028,1e-6,'the forest road center must remain fixed');
+  assert.ok(feet.at(-1)-feet[0]<=48+1e-6);almost(roadCenterSource(ui),510,1e-6,'the forest road center must remain fixed');
   const z=ordered.map(id=>Number(ui.node(`[data-fighter="${id}"]`).style.zIndex));for(let index=1;index<z.length;index++)assert.ok(z[index]>z[index-1],'front fighters sort above the back row');
  }
  const css=fs.readFileSync(path.join(dist,'game.css'),'utf8');
@@ -932,7 +946,7 @@ test('ranged spells use off-row target coordinates and keep aiming correctly aft
  assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer1'),2);assert.ok(ui.footY('archer1')<ui.footY('hero'));
  const angle=assertActualSpellRay(ui,spell);ui.node('#auto-button').click();const elapsed=ui.state().elapsed;
  ui.resizeField(1000,44);ui.frame(0);const resizedAngle=assertActualSpellRay(ui,spell);assert.ok(Math.abs(resizedAngle-angle)>.1);assert.equal(ui.state().elapsed,elapsed);assert.equal(spell.dataset.phase,'flight');
- assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer1'),2);almost(roadCenterSource(ui),1028);
+ assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer1'),2);almost(roadCenterSource(ui),510);
  ui.node('#auto-button').click();enterWaveExactly(ui,2);
  assert.equal(ui.depth('orc'),4,'the orc waits motionless during wave entrance');
  ui.runFor(2.6);
@@ -946,7 +960,7 @@ test('freezing holds both orc road coordinates and pose; a paused resize reproje
  assert.equal(ui.inMeleeRange(),false);const orc=ui.node('[data-fighter="orc"]'),canvas=ui.node('#enemy-orc'),atFreeze={x:ui.orcX(),depth:ui.depth('orc'),foot:ui.footY('orc'),pose:canvas.draws.at(-1)};
  assert.ok(atFreeze.depth>3&&atFreeze.depth<4);ui.runFor(.3);assert.equal(ui.orcX(),atFreeze.x);assert.equal(ui.depth('orc'),atFreeze.depth);assert.equal(ui.footY('orc'),atFreeze.foot);assert.deepEqual(canvas.draws.at(-1),atFreeze.pose);
  ui.node('#auto-button').click();const oldOffset=Number.parseFloat(orc.style['--lane-offset']);ui.resizeField(667,44,{arenaHeight:195,fieldHeight:98.25,fieldBottomGap:48,roadGround:26,viewportHeight:375});ui.frame(0);
- assert.equal(ui.depth('orc'),atFreeze.depth);assert.ok(Math.abs(Number.parseFloat(orc.style['--lane-offset'])-oldOffset)>.01);assert.equal(ui.inMeleeRange(),false);assert.deepEqual(canvas.draws.at(-1),atFreeze.pose);almost(roadCenterSource(ui),1028,1e-6);
+ assert.equal(ui.depth('orc'),atFreeze.depth);assert.ok(Math.abs(Number.parseFloat(orc.style['--lane-offset'])-oldOffset)>.01);assert.equal(ui.inMeleeRange(),false);assert.deepEqual(canvas.draws.at(-1),atFreeze.pose);almost(roadCenterSource(ui),510,1e-6);
  const held=fullSnapshot(ui);ui.runFor(2);assert.deepEqual(fullSnapshot(ui),held);
  ui.node('#auto-button').click();runFramesUntil(ui,()=>!currentStatus(ui,'orc'),2);ui.runFor(.1);assert.ok(ui.orcX()<atFreeze.x*667/800);assert.ok(ui.depth('orc')<atFreeze.depth);assert.ok(ui.footY('orc')<held.actors.find(actor=>actor.id==='orc').footY);
 });
@@ -955,10 +969,10 @@ test('pause, wave spawn and replay preserve or reset formation without drifting 
  const ui=createHarness({weapon:'sword',outfit:'militia'});await ui.loadAllImages();ui.runFor(3.2);assert.ok(ui.depth('hero')>2&&ui.depth('hero')<3);
  ui.node('#auto-button').click();const phase=ui.node('#player-sprite').draws.at(-1),count=ui.node('#player-sprite').draws.length,depth=ui.depth('hero');
  ui.resizeField(390,59,{arenaHeight:438.88,fieldHeight:180.384,fieldBottomGap:61,roadGround:36,viewportHeight:844});ui.frame(0);
- assert.equal(ui.depth('hero'),depth);assert.deepEqual(ui.node('#player-sprite').draws.at(-1),phase);assert.equal(ui.node('#player-sprite').draws.length,count);almost(roadCenterSource(ui),1028,1e-6);
+ assert.equal(ui.depth('hero'),depth);assert.deepEqual(ui.node('#player-sprite').draws.at(-1),phase);assert.equal(ui.node('#player-sprite').draws.length,count);almost(roadCenterSource(ui),510,1e-6);
  const held=fullSnapshot(ui);ui.runFor(2);assert.deepEqual(fullSnapshot(ui),held);
  ui.node('#auto-button').click();enterWaveExactly(ui,1);assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer2'),1);assert.equal(ui.depth('archer3'),5);assert.ok(Number(ui.node('[data-fighter="archer3"]').style.zIndex)>Number(ui.node('[data-fighter="archer2"]').style.zIndex));
- ui.runUntil(()=>ui.state().phase==='victory');ui.runUntil(()=>!ui.node('#battle-result').hidden,2);ui.node('#replay-button').click();assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer1'),2);assert.equal(ui.depth('orc'),4);assert.equal(ui.node('[data-fighter="hero"]').dataset.motion,'idle');almost(roadCenterSource(ui),1028,1e-6);
+ ui.runUntil(()=>ui.state().phase==='victory');ui.runUntil(()=>!ui.node('#battle-result').hidden,2);ui.node('#replay-button').click();assert.equal(ui.depth('hero'),3);assert.equal(ui.depth('archer1'),2);assert.equal(ui.depth('orc'),4);assert.equal(ui.node('[data-fighter="hero"]').dataset.motion,'idle');almost(roadCenterSource(ui),510,1e-6);
 });
 
 function attacks(ui){return ui.events.filter(event=>event.type==='attack').length;}

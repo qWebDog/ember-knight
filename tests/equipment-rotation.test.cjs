@@ -67,13 +67,14 @@ function setup(classId='sword'){
   const store=data.createStore({classId,storage});
   const sandbox={window:{EmberEquipment:data}};
   vm.runInNewContext(source,sandbox,{filename:'equipment-ui.js'});
-  let overlayPoses=[];
+  let overlayPoses=[],companionPaints=[];
   const image={src:'lpc-walk.png'};
   const tile=classId==='bow'?128:64;
   const controller=sandbox.window.EmberEquipmentUI.mount({
     root,store,getSprite:()=>({image,tile,origin:classId==='bow'?32:0}),
     loadItem:async()=>{},
     paintItem:(_ctx,pose)=>overlayPoses.push({...pose}),
+    paintCompanion:(_ctx,pose)=>companionPaints.push({...pose}),
     onEquip:()=>{},
     outfitColor:'forest'
   });
@@ -82,7 +83,7 @@ function setup(classId='sword'){
     portrait.fire('pointerup',{pointerId:id,clientX:150+dx,clientY:100+dy});
   }
   return {controller,canvas,portrait,store,slotNodes,items:map['#equipment-items'],inventory:map['.equipment-inventory'],swipe,
-    poses:()=>overlayPoses,root,cleanup:()=>controller.destroy()};
+    poses:()=>overlayPoses,companionPaints:()=>companionPaints,root,cleanup:()=>controller.destroy()};
 }
 
 test('portrait displays real LPC front, left, back, right rows via horizontal swipes',()=>{
@@ -168,10 +169,30 @@ test('actual game portrait hints afford swipes while allowing vertical scrolling
   assert.match(html,/equipment-rotate-hint/);
   assert.match(css,/\.equipment-portrait\{[^}]*touch-action:pan-y/);
   assert.match(css,/\.equipment-portrait canvas\{[^}]*image-rendering:pixelated/);
-  assert.match(html,/equipment-ui\.js\?v=panel-selection-1/);
-  assert.match(html,/equipment\.css\?v=hero-equipment-1/);
+  const scripts=[...html.matchAll(/<script\b[^>]*>/g)].map(match=>({tag:match[0],path:new URL(match[0].match(/\bsrc="([^"]+)"/)?.[1]||'', 'https://ember.test/').pathname}));
+  for(const file of ['equipment.js','equipment-ui.js','game.js']){
+    const matches=scripts.filter(script=>script.path==='/'+file);
+    assert.equal(matches.length,1,`${file} must load exactly once`);assert.match(matches[0].tag,/\bdefer\b/);
+    assert.ok(fs.existsSync(path.join(dist,file)),`${file} must reference a real module`);
+  }
+  assert.ok(scripts.findIndex(script=>script.path==='/equipment.js')<scripts.findIndex(script=>script.path==='/equipment-ui.js'));
+  assert.ok(scripts.findIndex(script=>script.path==='/equipment-ui.js')<scripts.findIndex(script=>script.path==='/game.js'));
+  const styles=[...html.matchAll(/<link\b[^>]*>/g)].filter(match=>/\brel="stylesheet"/.test(match[0])&&new URL(match[0].match(/\bhref="([^"]+)"/)?.[1]||'', 'https://ember.test/').pathname==='/equipment.css');
+  assert.equal(styles.length,1);assert.ok(fs.existsSync(path.join(dist,'equipment.css')));
   assert.match(source,/pointercancel/);
   assert.match(source,/lostpointercapture/);
+});
+
+test('an equipped wolf stays on the battlefield and is never painted into the rotating hero portrait',async()=>{
+ const h=setup('bow');h.controller.select('companion');
+ h.items.children.find(button=>button.getAttribute('data-equipment-item')==='wolf').click();
+ for(let i=0;i<6;i++)await Promise.resolve();
+ assert.equal(h.store.getState().companion,'wolf');
+ const before=h.canvas.draws.length;h.controller.open();
+ for(let i=0;i<4;i++)h.swipe(-43,0);
+ assert.ok(h.canvas.draws.length>before,'the hero portrait still renders when opened and rotated');
+ assert.equal(h.companionPaints().length,0,'companion rendering belongs to the live arena, not the portrait');
+ h.cleanup();
 });
 
 test('the sixth companion sector is selectable only for the Archer',()=>{

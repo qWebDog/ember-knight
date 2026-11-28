@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
+const vm=require('node:vm');
 const wolf=require('../dist/companion.js');
 const gear=require('../dist/equipment.js');
 const dist=path.resolve(__dirname,'../dist');
@@ -115,18 +116,36 @@ test('failed sprite load leaves companion selection unchanged and cannot block t
 test('game invokes the corrected wolf animation controller and exposes class companion slot',()=>{
  const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
  const js=fs.readFileSync(path.join(dist,'game.js'),'utf8');
- const ui=fs.readFileSync(path.join(dist,'equipment-ui.js'),'utf8');
  const css=fs.readFileSync(path.join(dist,'equipment.css'),'utf8');
  assert.match(html,/data-equipment-slot="companion"/);
  assert.doesNotMatch(html,/data-equipment-slot="boots"/);
  assert.match(html,/id="companion-wolf"/);
- assert.match(html,/src="companion\.js\?v=carry-live-equipment-1"/);
+ const scripts=[...html.matchAll(/<script\b[^>]*>/g)].map(match=>({tag:match[0],path:new URL(match[0].match(/\bsrc="([^"]+)"/)?.[1]||'','https://ember.test/').pathname}));
+ const dependency=scripts.filter(script=>script.path==='/companion.js');
+ assert.equal(dependency.length,1);assert.match(dependency[0].tag,/\bdefer\b/);
+ assert.ok(scripts.findIndex(script=>script.path==='/companion.js')<scripts.findIndex(script=>script.path==='/game.js'));
  assert.match(js,/companion\?\.render\(/);
  assert.match(js,/direction:walkDirection/);
  assert.match(js,/action:wolfFallen\|\|wolfDefeatedWithHero\?'die':null/);
  assert.match(js,/if\(slot==='companion'\)/);
- assert.match(ui,/paintCompanion\?\.\(ctx,pose\)/);
  assert.match(css,/background:url\('assets\/companions\/wolf\.png'\) -160px -28px\/320px 192px/);
+});
+
+test('the actual game render call passes the wolf visual clock, live HP and death pose, and skips carrying',()=>{
+ const source=fs.readFileSync(path.join(dist,'game.js'),'utf8');
+ const call=source.match(/if\s*\(\s*!carrying\s*\)\s*companion\?\.render\(\{[\s\S]*?\}\);/)?.[0];
+ assert.ok(call,'the arena must render its companion outside the carry composite');
+ const calls=[],context={carrying:false,companion:{render:options=>calls.push(JSON.parse(JSON.stringify(options)))},
+  companionTime:12.4,activeTime:39,heroX:144,actors:{hero:{element:{offsetWidth:64},depth:3}},laneStep:9,
+  heroMoving:true,walkDirection:3,wolfFallen:false,wolfDefeatedWithHero:false,companionDeathAt:null,
+  sceneTransition:null,reducedMotion:{matches:false},state:{hero:{hp:200},companion:{hp:70},wolfSkills:{bond:2,fury:true,rendingNext:true}}};
+ vm.runInNewContext(call,context);
+ assert.deepEqual(calls.at(-1),{time:12.4,x:144,heroSize:64,depth:3,laneStep:9,moving:true,direction:3,action:null,actionAge:0,reducedMotion:false,alive:true,bond:2,fury:true,rendingNext:true});
+ context.state.companion.hp=0;context.wolfFallen=true;context.companionDeathAt=11;
+ vm.runInNewContext(call,context);assert.equal(calls.at(-1).alive,false);assert.equal(calls.at(-1).action,'die');assert.ok(Math.abs(calls.at(-1).actionAge-1.4)<1e-7);
+ context.state.companion.hp=70;context.state.hero.hp=0;context.wolfFallen=false;context.wolfDefeatedWithHero=true;context.sceneTransition={phase:'defeat',at:37};context.reducedMotion.matches=true;
+ vm.runInNewContext(call,context);assert.equal(calls.at(-1).alive,false);assert.equal(calls.at(-1).actionAge,2);assert.equal(calls.at(-1).reducedMotion,true);
+ const count=calls.length;context.carrying=true;vm.runInNewContext(call,context);assert.equal(calls.length,count,'carrying must not draw a duplicate wolf');
 });
 
 test('Archer wolf runs to the enemy before starting its own timed bite',async()=>{
