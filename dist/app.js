@@ -14,7 +14,7 @@
   const progressButtons = [...document.querySelectorAll('[data-go-step]')];
   const cache = new Map();
   let selected='light', weapon='sword', step=0, furthest=0, direction=2, frame=0, saved=null;
-  let imageReady=false, loadingError=false, imageVersion=0, previewImage=null, previewDescriptor=null;
+  let imageReady=false, loadingError=false, imageVersion=0, previewImage=null, previewDescriptor=null, bootReady=false, bootVersion=0;
   const rememberedColors={sword:'sand',bow:'forest',wand:'purple'};
   const directionNames=['Вид сзади','Левый бок','Вид спереди','Правый бок'];
   const telegram=window.Telegram?.WebApp;
@@ -51,7 +51,10 @@
   }
   new ResizeObserver(alignCharacter).observe($('#scene'));alignCharacter();
   function getImage(path){
-    if(!cache.has(path))cache.set(path,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>{cache.delete(path);reject(new Error(path));};im.src=path;}));
+    if(!cache.has(path)){
+      const pending=window.EmberPreloader?window.EmberPreloader.loadImage(path):new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error(path));im.src=path;});
+      cache.set(path,pending.catch(error=>{cache.delete(path);throw error;}));
+    }
     return cache.get(path);
   }
   function draw(){
@@ -72,7 +75,7 @@
     canvas.setAttribute('aria-label',`Странник: ${description}. Цвет кожи: ${skins.find(s=>s.id===selected).label}. ${directionNames[direction]}.`);
   }
   function updateButton(){
-    createButton.disabled=!imageReady&&!loadingError;
+    createButton.disabled=!bootReady||(!imageReady&&!loadingError);
     progressButtons.forEach((button,i)=>{button.disabled=i>furthest;});
     createButton.querySelector('span').textContent=loadingError?'Повторить загрузку':!imageReady?'Загружаем героя…':step===0?'Далее':step===1?'Выбрать цвет':saved?'Сохранить героя':'Создать персонажа';
   }
@@ -85,6 +88,30 @@
       imageReady=true;draw();status.textContent=step===0?'Выбери оттенок кожи':`${catalogue.weapon(weapon).name}, ${appearanceLabel()}`;
     }catch{if(version!==imageVersion)return;loadingError=true;status.textContent='Не удалось загрузить облик. Нажми «Повторить загрузку».';}
     updateButton();
+    return imageReady;
+  }
+  async function bootCreator(){
+    const version=++bootVersion;
+    const loading=window.EmberPreloader?.begin({retry:bootCreator,message:'Готовим создание героя…'});
+    const current=()=>version===bootVersion&&loading?.active!==false;
+    bootReady=false;updateButton();loading?.progress(8,'Загружаем Забытый двор…');
+    const preview=loadPreview();
+    try{
+      await Promise.all([getImage('assets/forest.svg'),window.EmberPreloader?.waitForFonts()]);
+      if(!current())return;
+      loading?.progress(55,'Подготавливаем облик героя…');
+      if(!await preview)throw new Error('Hero preview unavailable');
+      if(!current())return;
+      loading?.progress(96,'Герой готов к созданию…');
+      if(loading&&!await loading.finish())return;
+      if(version!==bootVersion)return;
+      bootReady=true;updateButton();
+    }catch{
+      if(!current())return;
+      imageReady=false;loadingError=true;updateButton();
+      status.textContent='Не удалось загрузить создание героя. Проверь соединение и повтори.';
+      loading?.fail(status.textContent);
+    }
   }
   function markRadios(buttons,isSelected){let chosen=false;buttons.forEach(b=>{const yes=isSelected(b);chosen=chosen||yes;b.setAttribute('aria-checked',String(yes));b.classList.toggle('selected',yes);b.tabIndex=yes?0:-1;});if(!chosen&&buttons[0])buttons[0].tabIndex=0;}
   function updateChoices(){
@@ -100,13 +127,13 @@
     const label=step===0?'Выбери цвет кожи':appearanceLabel();
     $('#preview-summary').textContent=label;$('#nameplate-subtitle').textContent=step===0?'Твой путь начинается здесь':label;
   }
-  function showStep(index){
+  function showStep(index,load=true){
     step=Math.max(0,Math.min(2,index));furthest=Math.max(furthest,step);
     const titles=['Цвет кожи','Начальное оружие','Цвет наряда'];$('#step-title').textContent=titles[step];$('#step-count').textContent=`ШАГ ${step+1} ИЗ 3`;
     document.querySelectorAll('[data-step]').forEach(panel=>panel.hidden=Number(panel.dataset.step)!==step);
     $('#back-button').hidden=step===0;
     progressButtons.forEach((button,i)=>{button.disabled=i>furthest;button.classList.toggle('current',i===step);button.classList.toggle('complete',i<step);if(i===step)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');});
-    updateChoices();loadPreview();
+    updateChoices();if(load)loadPreview();
   }
   function radioKeys(buttons,select){buttons.forEach((button,i)=>button.addEventListener('keydown',event=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
@@ -189,7 +216,7 @@
       $('#info-dialog h2').textContent='Не удалось сохранить';$('#info-dialog > p:not(.eyebrow)').textContent='Разреши браузеру сохранять данные для этого сайта и попробуй ещё раз.';openDialog('#info-dialog');
     }
   });
-  showStep(0);
+  showStep(0,false);bootCreator();
   const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   setInterval(()=>{if(step!==0||!imageReady||reducedMotion.matches||document.hidden)return;frame=frame?0:1;draw();},650);
 })();

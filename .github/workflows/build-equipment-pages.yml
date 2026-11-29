@@ -56,6 +56,8 @@ jobs:
         run: node tests/pvp-browser.cjs
       - name: Verify continuous dragon flame in mobile browsers
         run: node tests/dragon-flame-browser.cjs
+      - name: Verify startup loading and retry in mobile browsers
+        run: node tests/preloader-browser.cjs
       - name: Publish complete dist folder to gh-pages
         if: github.ref == 'refs/heads/main'
         shell: bash

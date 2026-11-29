@@ -148,6 +148,11 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
       if(value.endsWith('.svg')){
         const svg=data.toString('utf8'),size=svg.match(/<svg[^>]+width="(\d+)"[^>]+height="(\d+)"/);assert.ok(size);
         this.width=this.naturalWidth=Number(size[1]);this.height=this.naturalHeight=Number(size[2]);
+      }else if(value.endsWith('.webp')){
+        assert.equal(data.toString('ascii',0,4),'RIFF');assert.equal(data.toString('ascii',8,12),'WEBP');
+        assert.equal(data.toString('ascii',12,16),'VP8 ');
+        this.width=this.naturalWidth=data.readUInt16LE(26)&0x3fff;
+        this.height=this.naturalHeight=data.readUInt16LE(28)&0x3fff;
       }else{
         assert.equal(data.subarray(1,4).toString(), 'PNG');
         this.width = this.naturalWidth = data.readUInt32BE(16); this.height = this.naturalHeight = data.readUInt32BE(20);

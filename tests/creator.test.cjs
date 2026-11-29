@@ -71,7 +71,7 @@ test('all three creator classes share the same native-pixel preview scale and gr
    if(kind==='wand')assert.equal(canvas.style.width,'100%',
      'Mage must not be displayed at half the Warrior size');
  }
- assert.ok(html.includes('src="app.js?v=mage-dual-1"'),
+ assert.match(html,/src="app\.js\?v=[^"]+"/,
    'force mobile browsers to load the consistent class preview scale');
 });
 test('all eighteen weapon and clothing-color choices preview, rotate and retain the independent skin',async()=>{
@@ -101,7 +101,7 @@ test('each weapon remembers its own clothing color during edits',async()=>{
  ui.node('color:gray').click();await ui.load();ui.node('#back-button').click();await ui.load();ui.node('weapon:sword').click();await ui.load();ui.node('#create-button').click();await ui.load();assert.equal(ui.node('color:red').attrs['aria-checked'],'true');
 });
 test('a stale asynchronous image cannot replace the newest selection; storage failure reports no success',async()=>{
- const ui=harness({blocked:true});ui.node('skin:brown').click();await ui.load();assert.ok(ui.node('#hero').draws.at(-1).src.endsWith('/brown.png'));
+ const ui=harness({blocked:true});await ui.load();ui.node('skin:brown').click();ui.node('skin:black').click();await ui.load();assert.ok(ui.node('#hero').draws.at(-1).src.endsWith('/black.png'));
  ui.node('#create-button').click();await ui.load();ui.node('#create-button').click();await ui.load();ui.node('#create-button').click();
  assert.equal(ui.storage.has('ember.character.v1'),false);assert.equal(ui.node('#success-dialog').open,false);assert.equal(ui.node('#info-dialog').open,true);
 });

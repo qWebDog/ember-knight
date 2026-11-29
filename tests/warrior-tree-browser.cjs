@@ -7,7 +7,8 @@ const html=read('index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').
 const css=['game.css','skills.css','equipment.css','talents.css'].map(read).join('\n');
 const ids=['swordThrust','swordOverhead','swordDouble','swordCleave','swordMaster'];
 (async()=>{
- for(const engine of [chromium,webkit]){
+ for(const name of (process.env.EMBER_BROWSER_ENGINES||'chromium,webkit').split(',')){
+  const engine={chromium,webkit}[name];assert.ok(engine,'unsupported browser '+name);
   const browser=await engine.launch({headless:true});
   try{
    for(const [width,height] of [[390,844],[375,667],[390,600],[320,568],[390,500],[844,390]]){
@@ -15,6 +16,9 @@ const ids=['swordThrust','swordOverhead','swordDouble','swordCleave','swordMaste
     try{
      await page.setContent(html.replace('</head>','<style>'+css.replace(/url\([^)]*\)/g,'none')+'</style></head>').replace('</body>','<script>'+read('progression.js')+'</script><script>'+read('skills-ui.js')+'</script></body>'),{waitUntil:'domcontentloaded'});
      await page.evaluate(height=>{
+      // This fixture deliberately removes application scripts. Its layout-only
+      // skill tests must also remove the startup overlay they would dismiss.
+      document.getElementById('preloader')?.remove();
       document.documentElement.style.setProperty('--app-height',height+'px');
       const data=new Map([['ember.progress.v1',JSON.stringify({version:1,gold:1000,levels:{power:3,swordThrust:3,swordOverhead:3}})]]);
       const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};

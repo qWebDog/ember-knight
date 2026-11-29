@@ -137,7 +137,7 @@
     companionEnabled:equipment?.classId==='bow'&&equipment.getState().companion==='wolf',
     ...combatStats(),heroTalents:starterWeapon?.id==='wand'?progression.getTalents().equipped:[]});
   battle.pause();
-  let ready = false, assetError = false, lastFrameTime = null, restartRemaining = null, resultSummary = '';
+  let ready = false, assetError = false, assetLoadVersion=0, lastFrameTime = null, restartRemaining = null, resultSummary = '';
   const paidDeaths = new Set();
   let creditedRunGold = 0;
   // The WebApp opts into the mixed wave; old standalone engine fixtures remain supported.
@@ -322,6 +322,7 @@
     });
   }
   function loadImage(path) {
+    if(window.EmberPreloader)return window.EmberPreloader.loadImage(path);
     return new Promise((resolve,reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error(path)); image.src = path; });
   }
   function ensureCarryAtlas(){
@@ -343,8 +344,15 @@
     return carryAtlasPromise;
   }
   async function loadAssets() {
-    ready = false; assetError = false; updateControls();
+    const version=++assetLoadVersion;
+    const loading=window.EmberPreloader?.begin({retry:loadAssets,message:'Загружаем мир…'});
+    const current=()=>version===assetLoadVersion&&loading?.active!==false;
+    ready = false; assetError = false; resultPanel.hidden=true; syncPause();
     try {
+      loading?.progress(5,'Загружаем мир…');
+      await Promise.all([loadImage('assets/battlefield-moonlit-forest-v2.webp'),window.EmberPreloader?.waitForFonts()]);
+      if(!current())return;
+      loading?.progress(18,'Подготавливаем героя…');
       let idle;
       if(starterWeapon?.id==='sword'&&!bloodlustAtlas)bloodlustAtlas=await loadImage(bloodlustAtlasData).catch(()=>null);
       if (loadout) {
@@ -378,6 +386,8 @@
         const attack = await loadImage(`assets/characters/combat/${skin}-attack.png`).catch(() => null);
         actors.hero.images.attack = attack ? {image:attack,frames:6,row:3} : actors.hero.images.idle;
       }
+      if(!current())return;
+      loading?.progress(40,'Загружаем противников…');
       await Promise.all([
         ['orc','orc-walk.png','orc-left.png',9,0],
         ['archer1','skeleton-shoot.png','skeleton-left.png',13,5]
@@ -403,6 +413,8 @@
         dragonSprites=await window.EmberDragon.load(loadImage);
         if(window.EmberDragonFlame)dragonFlameImage=await loadImage(window.EmberDragonFlame.path).catch(()=>null);
       }
+      if(!current())return;
+      loading?.progress(65,'Загружаем эффекты боя…');
       const [orcAttack,statusAtlas] = await Promise.all([
         loadImage('assets/enemies/lpc/orc-attack.png').catch(() => null),
         loadImage('assets/magic/status-effects.png'),
@@ -415,6 +427,8 @@
         await Promise.all(['burn','shards','sphere','impact'].map(async effect=>{mageEffects[effect]=await loadImage(effect==='sphere'?'assets/magic/mage-sphere-v2.svg':effect==='impact'?'assets/magic/mage-barrier-impact.svg':`assets/magic/mage-${effect}.png`);}));
         mageEffects.advanced=await Promise.all(mageSkillRows.map(skill=>loadImage(skill==='echo'?'assets/magic/mage-echo-resonance-v2.png':`assets/magic/mage-${skill}.png`)));
       }
+      if(!current())return;
+      loading?.progress(85,'Проверяем экипировку…');
       actors.orc.images.attack = orcAttack ? {image:orcAttack,frames:6,row:1,tile:128,origin:32} : { ...actors.orc.images.idle,frames:1 };
       const face = $('#avatar').getContext('2d'); face.imageSmoothingEnabled = false;
       const avatarTile=loadout?starterWeapon.walk.tile:64, avatarOrigin=loadout?starterWeapon.walk.origin:0;
@@ -424,20 +438,26 @@
       catch{$('#status').textContent='Не удалось загрузить часть LPC-экипировки.';}
       // A missing cosmetic image should never block combat or hero creation.
       if(equipment?.getState().companion==='wolf')try{await companion?.load();await loadCarryAtlas();}catch{}
-      ready = true;
+      if(!current())return;
+      loading?.progress(96,'Открываем Забытый лес…');
       beginHeroEntrance();
       updateMovement(0,battle.getState());
       $('#status').textContent = dragonBoss
         ?'Бой готов: три волны и финальный красный дракон.'
         :'Бой готов: один лучник, смешанная волна скелетов, затем орк.';
       if(wolfDeathPreview)$('#status').textContent=wolfRevivePreview?'Тест воскрешения: волк 1 HP, возрождение через 2 с.':'Тест переноски: волк 1 HP, награды не сохраняются.';
-      render(battle.getState()); equipmentUI?.refreshPreview(); syncPause();
+      render(battle.getState()); equipmentUI?.refreshPreview();
+      if(loading&&!await loading.finish())return;
+      if(version!==assetLoadVersion)return;
+      ready = true;syncPause();
     } catch {
+      if(!current())return;
       assetError = true;
       $('#result-title').textContent = 'Не удалось загрузить бой';
       $('#result-copy').textContent = 'Проверь соединение и попробуй ещё раз.';
       $('#replay-button').textContent = 'Повторить загрузку'; resultPanel.hidden = false;
       $('#status').textContent = 'Не удалось загрузить спрайты боя.'; updateControls();
+      loading?.fail('Не удалось загрузить игру. Проверь соединение и попробуй ещё раз.');
     }
   }
   function updateControls() {

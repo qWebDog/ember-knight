@@ -4,9 +4,19 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#111613">
 <meta name="description" content="Создай своего героя в EMBER — пиксельной idle RPG. Твоя легенда начинается здесь.">
 <title>EMBER — Создание героя</title>
-<link rel="stylesheet" href="styles.css"><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="loadouts.js" defer></script><script src="app.js?v=mage-dual-1" defer></script>
+<style id="preloader-critical">#preloader{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;box-sizing:border-box;padding:24px;background:#102018;color:#e8d5a6;font:14px/1.5 system-ui,sans-serif}#preloader[hidden],#preloader [hidden]{display:none!important}#preloader-bar{height:8px;background:#263b2a}#preloader-fill{height:100%;width:0;background:#c9a467}</style>
+<link rel="stylesheet" href="preloader.css?v=game-preloader-1"><script src="preloader.js?v=game-preloader-1" defer></script>
+<link rel="stylesheet" href="styles.css"><script src="https://telegram.org/js/telegram-web-app.js" defer></script><script src="loadouts.js" defer></script><script src="app.js?v=game-preloader-1" defer></script>
 </head>
 <body>
+<div class="preloader" id="preloader" data-state="loading" role="status" aria-live="polite" aria-label="Загрузка EMBER">
+  <div class="preloader-inner">
+    <div class="preloader-sigil" aria-hidden="true"><svg width="96" height="96" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg"><path class="preloader-rune" d="M30 5h36l25 25v36L66 91H30L5 66V30Z" fill="none" stroke="#78865c" stroke-width="1"/><path d="m31 11-20 20m54-20 20 20M11 65l20 20m54-20L65 85" fill="none" stroke="#d4b575" stroke-width="2"/><path d="M48 14v7m0 54v7M14 48h7m54 0h7" stroke="#c6a367"/><path d="M51 27c1 9 13 15 13 27 0 11-7 18-17 18S30 65 30 55c0-10 6-16 12-22-1 8 2 11 4 13 5-5 7-11 5-19Z" fill="#cc9b55"/><path class="preloader-core" d="M48 45c4 6 9 10 9 16a10 10 0 0 1-20 0c0-5 4-10 7-13 0 5 1 7 3 8 2-3 2-6 1-11Z" fill="#f5d791"/><path d="M39 76h18" stroke="#8e9665"/></svg></div>
+    <p class="preloader-brand">EMBER</p><p class="preloader-caption">ТВОЯ ЛЕГЕНДА НАЧИНАЕТСЯ</p>
+    <div class="preloader-progress"><div class="preloader-status"><span id="preloader-label">Готовим приключение…</span><span id="preloader-percent" aria-hidden="true">0%</span></div><div id="preloader-bar" class="preloader-bar" role="progressbar" aria-labelledby="preloader-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="preloader-fill" class="preloader-fill"></div></div></div>
+    <button class="preloader-retry" id="preloader-retry" type="button" hidden>Попробовать ещё раз</button>
+  </div>
+</div>
 <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="flame" viewBox="0 0 32 36"><path d="M17 1v8h5v5h5v14h-5v5H9v-5H4V17h5v-6h5V1zm-2 17v5h-4v5h10v-9h-3v-5h-3z" fill="currentColor"/></symbol>
 <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="M12 7v10M8 12h8"/></symbol>
@@ -17,11 +27,11 @@
 <symbol id="sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 3c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/></symbol>
 <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol>
 </defs></svg>
-<header class="topbar">
+<header class="topbar" data-preloader-content>
 <a class="brand" href="./" aria-label="EMBER — начало"><svg><use href="#flame"/></svg><span>EMBER</span><span class="brand-divider"></span><span class="brand-tag">IDLE RPG</span></a>
 <div class="header-right"><span class="world-label">МАЛЕНЬКИЙ ГЕРОЙ. БОЛЬШАЯ ИСТОРИЯ.</span><button class="icon-button" id="help-button" aria-label="Об игре"><svg><use href="#info"/></svg></button></div>
 </header>
-<main>
+<main data-preloader-content>
 <div class="intro"><div><p class="eyebrow"><span></span> НОВАЯ ИСТОРИЯ</p><h1>Создай своего героя<span>.</span></h1><p class="intro-text">Каждая легенда начинается с первого шага. Сделай свой.</p></div><div class="chapter"><span>ГЛАВА</span><span class="chapter-number">I</span><span>НАЧАЛО ПУТИ</span></div></div>
 <section class="creator" aria-label="Создание персонажа">
 <div class="preview-panel">
@@ -50,7 +60,7 @@
 </div></section>
 <nav class="creation-progress" aria-label="Шаги создания"><button data-go-step="0" class="current" aria-current="step"><span>1</span> Кожа</button><i></i><button data-go-step="1" disabled><span>2</span> Оружие</button><i></i><button data-go-step="2" disabled><span>3</span> Цвет</button></nav>
 </main>
-<footer><span>НЕ СПЕШИ. ТВОЯ ЛЕГЕНДА ДОЖДЁТСЯ.</span><button id="credits-button">Пиксельный мир с душой <span>✦</span></button></footer>
+<footer data-preloader-content><span>НЕ СПЕШИ. ТВОЯ ЛЕГЕНДА ДОЖДЁТСЯ.</span><button id="credits-button">Пиксельный мир с душой <span>✦</span></button></footer>
 <dialog id="info-dialog"><button class="dialog-close" aria-label="Закрыть">×</button><p class="eyebrow">ДОБРО ПОЖАЛОВАТЬ В EMBER</p><h2>У каждой легенды<br>есть начало.</h2><p>Это первое окно idle RPG для Telegram. Выбери цвет кожи, затем меч со щитом, лук или палочку и цвет базового наряда. Для палочки выбери стихию: огонь или лёд. Героя можно повернуть свайпом влево или вправо.</p><p>Мечу со щитом соответствует наряд «Ополченец», луку — «Странник», палочке — «Послушник». Цвет одежды можно выбрать отдельно от цвета кожи.</p><button class="dialog-action">Продолжить</button></dialog>
 <dialog id="success-dialog"><button class="dialog-close" aria-label="Закрыть">×</button><div class="success-sigil"><svg><use href="#flame"/></svg></div><p class="eyebrow">ПЕРВЫЙ ШАГ СДЕЛАН</p><h2>Герой создан.</h2><p>Странник готов к своей истории.<br>Облик сохранён на этом устройстве.</p><div class="saved-character"><span>Странник · Уровень 1</span><strong id="saved-skin"></strong></div><p id="saved-loadout"></p><p class="coming-soon">Забытый лес ждёт своего героя.</p><button class="dialog-action" id="start-adventure">В путь</button></dialog>
 <dialog id="credits-dialog"><button class="dialog-close" aria-label="Закрыть">×</button><p class="eyebrow">ПИКСЕЛИ С ИСТОРИЕЙ</p><h2>Universal LPC</h2><p>Персонаж создан из оригинальных спрайтов Universal LPC Character Generator.</p><div id="credits-content"></div><p><a href="assets/CREDITS.txt" target="_blank" rel="noopener">Авторы и лицензии спрайтов</a></p><p><a href="https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/" target="_blank" rel="noopener">Открыть генератор LPC</a></p><button class="dialog-action">Понятно</button></dialog>
