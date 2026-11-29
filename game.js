@@ -164,6 +164,7 @@
   const effects = [];
   const cuedArrows=new Map();
   const spellImages = {};
+  let dragonFlameImage=null;
   const pendingIceImpacts = new Map();
   let statusImage = null;
   const mageSkillRows=['thermal','steam','chaos','absorption','rebirth','echo','overload','archmage'];
@@ -398,7 +399,10 @@
       actors.archer3.images = {...actors.archer1.images};
       actors.orc.images.walk = { ...actors.orc.images.idle,still:undefined };
       // Red Dragon uses native 205×161 cells, not LPC 64×64 fighter cells.
-      if(dragonBoss)dragonSprites=await window.EmberDragon.load(loadImage);
+      if(dragonBoss){
+        dragonSprites=await window.EmberDragon.load(loadImage);
+        if(window.EmberDragonFlame)dragonFlameImage=await loadImage(window.EmberDragonFlame.path).catch(()=>null);
+      }
       const [orcAttack,statusAtlas] = await Promise.all([
         loadImage('assets/enemies/lpc/orc-attack.png').catch(() => null),
         loadImage('assets/magic/status-effects.png'),
@@ -631,6 +635,24 @@
       dragonVolley:Boolean(event.breath&&event.sourceId==='dragon'),
       mouthOrigin:null,landed:false,lastKey:null,angle:null});
   }
+  function addDragonBreath(event){
+    if(reducedMotion.matches||!dragonFlameImage||!window.EmberDragonFlame)return;
+    const spacing=window.EmberCombat.dragonBreath.spacing;
+    const start=event.at-(event.burstIndex||0)*spacing,volley=`${event.sourceId}:${Math.round(start*1e6)}`;
+    let effect=effects.find(item=>item.type==='dragon-breath'&&item.volley===volley);
+    if(!effect){
+      const element=document.createElement('canvas');element.width=1;element.height=64;
+      element.className='dragon-breath';element.dataset.source=event.sourceId;element.dataset.target=event.targetId;element.dataset.volley=volley;
+      element.setAttribute('aria-hidden','true');battlefield.appendChild(element);
+      effect={type:'dragon-breath',element,sourceId:event.sourceId,targetId:event.targetId,magic:'fire',volley,at:start,duration:0,
+        flightDuration:event.flightDuration,fadeDuration:event.impactDuration,castIds:new Set(),impacts:0,lastBlockAt:-Infinity};
+      effects.push(effect);
+    }
+    effect.castIds.add(event.castId);
+    // Extend only for emitted pulses. A frozen dragon may cancel the rest.
+    effect.duration=Math.max(effect.duration,event.at-start+event.flightDuration+event.impactDuration);
+    effect.element.dataset.pulses=String(effect.castIds.size);
+  }
   // The sphere's visible rim is radius 50/128 of its 150% overlay.
   // Projectiles aim at that ellipse instead of the hero's body while it exists.
   const sphereRadius=size=>size*1.5*50/128;
@@ -674,9 +696,10 @@
   function shatterBastionMagic(event){
     if(reducedMotion.matches)return;
     const field=battlefield.getBoundingClientRect(),target=actors.hero.element.getBoundingClientRect();
-    const match=effects.find(e=>e.type==='spell'&&e.targetId==='hero'&&e.castId===event.castId);
+    const match=effects.find(e=>e.targetId==='hero'&&(e.type==='spell'&&e.castId===event.castId||e.type==='dragon-breath'&&e.castIds.has(event.castId)));
     const magic=match?.magic||event.magic||'fire';
-    if(match){match.element.remove();effects.splice(effects.indexOf(match),1);}
+    if(match?.type==='dragon-breath')match.lastBlockAt=event.at;
+    else if(match){match.element.remove();effects.splice(effects.indexOf(match),1);}
     const point=bastionShieldPoint(target,field),scale=target.width/64;
     const element=document.createElement('canvas');element.width=element.height=96;
     element.className='bastion-magic-break';element.dataset.magic=magic;element.dataset.castId=event.castId||'';
@@ -773,13 +796,13 @@
     if(!source)return;
     const match=effects.find(effect=>effect.sourceId===event.sourceId&&effect.targetId==='hero'&&
       (event.projectile==='arrow'?effect.type==='arrow'&&Math.abs(effect.at+effect.duration-event.at)<.001:
-       effect.type==='spell'&&effect.castId===event.castId));
+       effect.type==='spell'&&effect.castId===event.castId||effect.type==='dragon-breath'&&effect.castIds.has(event.castId)));
     const sx=match?.mouthOrigin?.x??(source.left+source.width*.3-field.left);
     const sy=match?.mouthOrigin?.y??(source.top+source.height*.45-field.top);
     const point=match?.barrierContact||barrierContact(target,field,sx,sy);
     // Consume the exact projectile at the engine-confirmed hit. The final
     // shield-breaking hit still shatters; excess damage is handled by combat.
-    if(match){match.element.remove();effects.splice(effects.indexOf(match),1);}
+    if(match&&match.type!=='dragon-breath'){match.element.remove();effects.splice(effects.indexOf(match),1);}
     const element=document.createElement('canvas');element.width=64;element.height=64;
     element.className='barrier-impact';element.dataset.kind=event.projectile==='arrow'?'arrow':'magic';
     element.dataset.source=event.sourceId;element.dataset.target='hero';
@@ -914,19 +937,18 @@
           // One five-shot salvo must have ONE sustained open-jaw pose.
           // Individual pulse events may not restart/close the mouth.
           const spacing=window.EmberCombat.dragonBreath.spacing;
-          const holdAfterLastShot=.22;
+          const holdAfterLastShot=event.magic==='fire'?event.flightDuration+event.impactDuration:.22;
           if(event.burstIndex===0||!Number.isFinite(caster.breathUntil)
             ||event.at>caster.breathUntil){
             caster.breathStartedAt=event.at;
-            caster.breathUntil=event.at+
-              (Math.max(1,event.burstCount)-1)*spacing+holdAfterLastShot;
+            caster.breathUntil=event.at+(event.magic==='fire'?0:(Math.max(1,event.burstCount)-1)*spacing)+holdAfterLastShot;
           }else{
             caster.breathUntil=Math.max(caster.breathUntil,event.at+holdAfterLastShot);
           }
         }else if(!event.shards&&!event.echo){
           caster.animation={at:event.at,duration:event.animationDuration||.66};
         }
-        addSpell(event);
+        if(event.sourceId==='dragon'&&event.breath&&event.magic==='fire'&&dragonFlameImage&&window.EmberDragonFlame)addDragonBreath(event);else addSpell(event);
       } else if(event.type==='warriorSkill'&&event.skill==='shieldBash'){
         actors.hero.animation={at:event.at,duration:event.animationDuration,variant:'shieldBash',counter:true};
       } else if(event.type==='warriorSkill'&&swordSkillFrames[event.skill]){
@@ -950,6 +972,8 @@
           actors[event.sourceId].animation = {at:event.sourceId==='orc'?event.at:activeTime,duration:event.animationDuration || .66,
             variant:event.variant,heavy:event.heavy,counter:event.counter,swipe:event.dragonSwipe};
         if (event.impact) {
+          const stream=effects.find(effect=>effect.type==='dragon-breath'&&effect.castIds.has(event.castId));
+          if(stream){stream.lastImpactAt=event.at;stream.impacts++;stream.element.dataset.impacts=String(stream.impacts);}
           pendingIceImpacts.delete(event.castId);
           const spell=effects.find(effect=>effect.type==='spell'&&effect.castId===event.castId);
           if(spell){if(event.evaded){preserveIncomingAim(event.at);spell.element.dataset.missed='true';}spell.landed=true;spell.impactAt=event.at;spell.duration=event.at-spell.at+spell.impactDuration;}
@@ -971,6 +995,7 @@
         actors.hero.animation = null;
         addEffect('block',event.sourceId,'hero',event.skill==='bastion'?'Оплот':event.skill==='strongShield'?'Крепкий щит':'Блок',event.at);
       } else if (event.type === 'death') {
+        removeEffects(effect=>effect.type!=='dragon-breath'||effect.sourceId!==event.id&&effect.targetId!==event.id);
         if(event.id==='companion'){
           companionDeathAt=companionTime;
           $('#status').textContent='Боевой волк пал. Враги переключились на лучника.';
@@ -996,7 +1021,7 @@
         }
         $('#status').textContent = event.id === 'hero' ? 'Герой пал. Монеты за побеждённых врагов сохранены.' : rewardSaved ? `${actors[event.id].label} побеждён. +${receivedReward} монет.` : `${actors[event.id].label} побеждён. Не удалось сохранить награду — проверь доступ к хранилищу.`;
       } else if(event.type==='wave_clear'){
-        removeEffects(effect=>effect.type!=='spell'||effect.landed);
+        removeEffects(effect=>effect.type!=='dragon-breath'&&(effect.type!=='spell'||effect.landed));
         beginSceneTransition('wave-out',event.at);
         $('#status').textContent=`Волна ${event.waveNumber} пройдена.`;
         updateControls();
@@ -1061,8 +1086,7 @@
       &&activeTime+1e-7<actor.breathUntil;
     const attack=!ended&&unit.hp>0&&age>=0&&age<(actor.animation?.duration||0);
     // Breath overrides flapping, hit reactions and the gaps between casts.
-    // The dragon keeps its actual open-mouth sprite until the last fireball
-    // is emitted, then resumes its normal flying pose.
+    // Keep the actual open-mouth sprite through the last flame impact/fade.
     const kind=breathing?'breath':hit?'hit':attack?'attack':unit.hp>0?'fly':'idle';
     const frame=window.EmberDragon.frameAt(breathing?
       activeTime-(actor.breathStartedAt??activeTime)
@@ -1267,7 +1291,7 @@
     const walkingOut=id==='hero'&&(sceneTransition?.phase==='wave-out'||sceneTransition?.phase==='victory');
     const distance = id === 'hero' ? walkDistance : actor.distance;
     const walking = (id==='hero'?heroMoving:actor.moving) && distance > 0 && unit.hp > 0 && (!ended||walkingOut) && !reducedMotion.matches && actor.images.walk?.frames > 1;
-    const preBastion=id==='hero'&&!ended&&unit.hp>0&&effects.some(e=>['arrow','spell'].includes(e.type)&&e.bastionBlock&&e.targetId==='hero'&&(e.type==='spell'?e.impactAt:e.at+e.duration)-activeTime>0&&(e.type==='spell'?e.impactAt:e.at+e.duration)-activeTime<=.11);
+    const preBastion=id==='hero'&&!ended&&unit.hp>0&&effects.some(e=>['arrow','spell','dragon-breath'].includes(e.type)&&e.bastionBlock&&e.targetId==='hero'&&(e.type!=='arrow'?e.impactAt:e.at+e.duration)-activeTime>0&&(e.type!=='arrow'?e.impactAt:e.at+e.duration)-activeTime<=.11);
     const blocking = (!walking||preBastion) && !ended && unit.hp > 0 && !reducedMotion.matches && actor.images.block && (preBastion||activeTime - actor.blockAt < .28/(state.hero.attackSpeed||1));
     const evading=id==='hero'&&starterWeapon?.id==='bow'&&!!actor.images.dodge&&!ended&&!walkingOut&&unit.hp>0&&!reducedMotion.matches&&activeTime>=archerEvadeAt&&activeTime-archerEvadeAt<dodgeTiming.duration;
     const attacking = !evading&&!walking && !blocking && !ended && age >= 0 && age < (actor.animation?.duration || 0) && unit.hp > 0 && !reducedMotion.matches;
@@ -1607,10 +1631,49 @@
     return {x:bounds.left+bounds.width*.5-field.left,
       y:bounds.top+bounds.height*(id==='orc'?41/64:defaultY)-field.top};
   }
+  function renderDragonBreath(effect,state,field){
+    const dragon=actors.dragon,target=actors[effect.targetId]?.element;
+    if(!dragonFlameImage||!dragon?.dragonFrame||!target||state.hero.hp<=0
+      ||!['running','paused'].includes(state.phase)
+      ||!state.enemies.some(unit=>unit.id===effect.sourceId&&unit.hp>0))return false;
+    const mouth=window.EmberDragon.mouthAt(dragon.canvas.getBoundingClientRect(),dragon.dragonFrame);
+    const source={x:mouth.x-field.left,y:mouth.y-field.top},bounds=target.getBoundingClientRect();
+    let point=impactPoint(effect.targetId,bounds,field,.55),contact='hero';
+    effect.mouthOrigin=source;
+    if(state.hero.sphere?.hp>0){
+      point=barrierContact(bounds,field,source.x,source.y);effect.barrierContact=point;contact='sphere';
+    }else if(effect.bastionBlock||activeTime-effect.lastBlockAt<.18){
+      point=bastionShieldPoint(bounds,field);contact='shield';
+    }
+    const age=activeTime-effect.at,g=window.EmberDragonFlame.geometry({source,target:point,modelSize:actors.hero.element.offsetWidth,age,
+      duration:effect.duration,flightDuration:effect.flightDuration,fadeDuration:effect.fadeDuration,
+      atlasWidth:dragonFlameImage.naturalWidth||dragonFlameImage.width,atlasHeight:dragonFlameImage.naturalHeight||dragonFlameImage.height});
+    const canvas=effect.element;
+    canvas.dataset.frame=String(g.frame);canvas.dataset.phase=g.phase;canvas.dataset.contact=contact;
+    canvas.dataset.muzzleX=String(source.x);canvas.dataset.muzzleY=String(source.y);
+    canvas.dataset.impactX=String(point.x);canvas.dataset.impactY=String(point.y);
+    canvas.dataset.length=String(g.length);canvas.dataset.thickness=String(g.thickness);
+    canvas.dataset.tiles=String(g.segments.filter(segment=>segment.kind==='body').length);
+    Object.assign(canvas.style,{left:source.x+'px',top:source.y-g.anchorY+'px',width:g.width+'px',height:g.height+'px',transformOrigin:`0 ${g.anchorY}px`,transform:`rotate(${g.angle*180/Math.PI}deg)`});
+    const key=[g.frame,g.length,g.thickness,g.alpha].join(':');
+    if(effect.lastKey!==key){
+      canvas.width=g.width;canvas.height=g.height;
+      const ctx=canvas.getContext('2d');ctx.clearRect(0,0,g.width,g.height);ctx.save();ctx.translate(0,g.anchorY);
+      window.EmberDragonFlame.draw(ctx,dragonFlameImage,g,{age,reducedMotion:reducedMotion.matches});ctx.restore();
+      effect.lastKey=key;
+    }
+    return true;
+  }
   function renderEffects(state) {
     const field = battlefield.getBoundingClientRect();
     for (let i=effects.length-1;i>=0;i--) {
       const effect = effects[i], age = activeTime - effect.at;
+      if(effect.type==='dragon-breath'){
+        if(age+1e-6>=effect.duration||reducedMotion.matches||!renderDragonBreath(effect,state,field)){
+          effect.element.remove();effects.splice(i,1);
+        }
+        continue;
+      }
       // Each dragon orb is finite, removed on impact or immediately on
       // source death, and never survives result screens or wave transitions.
       if(effect.retreat&&(!state.enemies.some(unit=>unit.id===effect.targetId&&unit.hp>0)||state.phase==='victory'||state.phase==='defeat')){effect.element.remove();effects.splice(i,1);continue;}
@@ -1887,7 +1950,13 @@
     }
     cueArrowShots(state);
     const magicBlocks=new Set((state.bastionMagic||[]).filter(p=>p.block).map(p=>p.castId));
-    for(const effect of effects)if(effect.type==='spell'&&effect.targetId==='hero')effect.bastionBlock=magicBlocks.has(effect.castId);
+    for(const effect of effects){
+      if(effect.type==='spell'&&effect.targetId==='hero')effect.bastionBlock=magicBlocks.has(effect.castId);
+      if(effect.type==='dragon-breath'){
+        const incoming=(state.bastionMagic||[]).find(pulse=>effect.castIds.has(pulse.castId));
+        effect.bastionBlock=Boolean(incoming?.block);effect.impactAt=incoming?.at;
+      }
+    }
     for (const id of Object.keys(actors)){drawActor(id,state);renderBleeding(actors[id],id==='hero'?state.hero:state.enemies.find(unit=>unit.id===id),state);}
     renderMageSphere(state);
     const carrying=paintWolfCarry();

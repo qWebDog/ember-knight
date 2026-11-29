@@ -16,9 +16,9 @@
   const INTERMISSION = Math.round(intermissionDuration * TICKS);
   const KILL_REWARD = 5;
   const WOLF_MAX_HP = 70;
-  // The dragon releases five SEPARATE fire-magic projectiles like the
-  // Mage's spell, never a continuous jet. Each has its own launch, flight,
-  // engine hit and short impact animation.
+  // One continuous visual breath uses five deterministic damage pulses.
+  // Cast/impact pairs retain their own .26 s cadence and .42 s delay;
+  // the renderer groups them into one distance-adaptive flame stream.
   const dragonBreath=Object.freeze({bursts:5,spacing:.26,damage:600,flight:.42,afterglow:.22});
   const DRAGON_BREATH_SPACING=Math.round(dragonBreath.spacing*TICKS);
   const DRAGON_BREATH_FLIGHT=Math.round(dragonBreath.flight*TICKS);
@@ -478,7 +478,7 @@
           events.push({type:'death',id:target.id,unitType:target.type || (target.id==='companion'?'companion':'hero'),reward:enemy ? KILL_REWARD : 0,totalReward:reward,at:elapsed/TICKS});
           pendingCounters = pendingCounters.filter(counter => counter.targetId !== target.id);
           // A dead dragon cannot finish breathing: cancel both unreleased
-          // pulses and flames which have not yet hit their targets.
+          // pulses and queued breath damage which has not reached its target.
           pendingImpacts = pendingImpacts.filter(impact =>
             impact.targetId !== target.id
             && (target.type!=='dragon'||impact.sourceId !== target.id));
@@ -716,8 +716,8 @@
           if (enemy.status && enemy.status.endsAt <= next) enemy.status = null;
         }
         if (phase !== 'running') continue;
-        // Subsequent breath pulses select the currently living defender at
-        // their emission time. If the wolf falls, later tongues aim at hero.
+        // Each later breath pulse checks the living defender at emission;
+        // a living wolf suppresses the hero-facing flame phase.
         while(pendingBreaths.length&&pendingBreaths[0].at===next){
           const pulse=pendingBreaths.shift();
           const dragon=enemies.find(enemy=>enemy.id===pulse.sourceId&&enemy.hp>0);

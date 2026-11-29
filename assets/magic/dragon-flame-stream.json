@@ -1,0 +1,840 @@
+{
+  "file": "dragon-flame-stream.png",
+  "width": 1774,
+  "height": 887,
+  "columns": 6,
+  "rows": 3,
+  "frames": 6,
+  "frameWidth": 295.6666666666667,
+  "frameHeight": 295.6666666666667,
+  "logicalFrameWidth": 64,
+  "logicalFrameHeight": 64,
+  "direction": "right",
+  "axis": "+X",
+  "segments": {
+    "mouth": {
+      "row": 0,
+      "frames": 6
+    },
+    "body": {
+      "row": 1,
+      "frames": 6,
+      "repeatHorizontally": true
+    },
+    "tip": {
+      "row": 2,
+      "frames": 6
+    }
+  },
+  "sourceGrid": {
+    "columnEdges": [
+      0,
+      296,
+      591,
+      887,
+      1183,
+      1478,
+      1774
+    ],
+    "rowEdges": [
+      0,
+      296,
+      591,
+      887
+    ],
+    "integerFrameRects": [
+      [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            6,
+            92,
+            296,
+            236
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": 166.0
+          }
+        },
+        {
+          "x": 296,
+          "y": 0,
+          "width": 295,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            75,
+            295,
+            244
+          ],
+          "brightCoreY": {
+            "left": 166,
+            "right": 168
+          }
+        },
+        {
+          "x": 591,
+          "y": 0,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            71,
+            296,
+            254
+          ],
+          "brightCoreY": {
+            "left": 168,
+            "right": 167
+          }
+        },
+        {
+          "x": 887,
+          "y": 0,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            1,
+            70,
+            294,
+            254
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": 167.5
+          }
+        },
+        {
+          "x": 1183,
+          "y": 0,
+          "width": 295,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            67,
+            295,
+            251
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": 169
+          }
+        },
+        {
+          "x": 1478,
+          "y": 0,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            67,
+            296,
+            251
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": 169.0
+          }
+        }
+      ],
+      [
+        {
+          "x": 0,
+          "y": 296,
+          "width": 296,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            65,
+            296,
+            237
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": 149.0
+          }
+        },
+        {
+          "x": 296,
+          "y": 296,
+          "width": 295,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            62,
+            295,
+            237
+          ],
+          "brightCoreY": {
+            "left": 153,
+            "right": 150.0
+          }
+        },
+        {
+          "x": 591,
+          "y": 296,
+          "width": 296,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            59,
+            296,
+            237
+          ],
+          "brightCoreY": {
+            "left": 149.0,
+            "right": 147
+          }
+        },
+        {
+          "x": 887,
+          "y": 296,
+          "width": 296,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            55,
+            296,
+            226
+          ],
+          "brightCoreY": {
+            "left": 151.0,
+            "right": 151
+          }
+        },
+        {
+          "x": 1183,
+          "y": 296,
+          "width": 295,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            55,
+            295,
+            237
+          ],
+          "brightCoreY": {
+            "left": 151.5,
+            "right": 150
+          }
+        },
+        {
+          "x": 1478,
+          "y": 296,
+          "width": 296,
+          "height": 295,
+          "alpha16Bounds": [
+            0,
+            55,
+            296,
+            237
+          ],
+          "brightCoreY": {
+            "left": 151,
+            "right": 147.5
+          }
+        }
+      ],
+      [
+        {
+          "x": 0,
+          "y": 591,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            4,
+            49,
+            271,
+            235
+          ],
+          "brightCoreY": {
+            "left": null,
+            "right": null
+          }
+        },
+        {
+          "x": 296,
+          "y": 591,
+          "width": 295,
+          "height": 296,
+          "alpha16Bounds": [
+            2,
+            47,
+            266,
+            246
+          ],
+          "brightCoreY": {
+            "left": 147.0,
+            "right": null
+          }
+        },
+        {
+          "x": 591,
+          "y": 591,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            3,
+            41,
+            269,
+            244
+          ],
+          "brightCoreY": {
+            "left": 146.0,
+            "right": null
+          }
+        },
+        {
+          "x": 887,
+          "y": 591,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            39,
+            296,
+            246
+          ],
+          "brightCoreY": {
+            "left": 148.0,
+            "right": null
+          }
+        },
+        {
+          "x": 1183,
+          "y": 591,
+          "width": 295,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            43,
+            295,
+            235
+          ],
+          "brightCoreY": {
+            "left": 146.0,
+            "right": null
+          }
+        },
+        {
+          "x": 1478,
+          "y": 591,
+          "width": 296,
+          "height": 296,
+          "alpha16Bounds": [
+            0,
+            43,
+            261,
+            239
+          ],
+          "brightCoreY": {
+            "left": 147,
+            "right": null
+          }
+        }
+      ]
+    ],
+    "note": "Source dimensions are not integer multiples of the grid; floating cell size is887/3. Integer rectangles use rounded grid boundaries. PNG pixels were not altered."
+  },
+  "qa": {
+    "mode": "RGBA",
+    "fullyTransparentPixels": 841078,
+    "fullyOpaquePixels": 1440,
+    "partiallyTransparentPixels": 731020,
+    "bodyRowSeams": [
+      {
+        "frame": 0,
+        "leftAlpha16Rows": 2,
+        "rightAlpha16Rows": 111,
+        "sharedAlpha16Rows": 2,
+        "centerEdgeAlpha": [
+          9,
+          246
+        ],
+        "meanRGBDifference": 12.83
+      },
+      {
+        "frame": 1,
+        "leftAlpha16Rows": 111,
+        "rightAlpha16Rows": 118,
+        "sharedAlpha16Rows": 111,
+        "centerEdgeAlpha": [
+          235,
+          253
+        ],
+        "meanRGBDifference": 6.61
+      },
+      {
+        "frame": 2,
+        "leftAlpha16Rows": 119,
+        "rightAlpha16Rows": 101,
+        "sharedAlpha16Rows": 101,
+        "centerEdgeAlpha": [
+          211,
+          177
+        ],
+        "meanRGBDifference": 14.23
+      },
+      {
+        "frame": 3,
+        "leftAlpha16Rows": 90,
+        "rightAlpha16Rows": 97,
+        "sharedAlpha16Rows": 90,
+        "centerEdgeAlpha": [
+          152,
+          163
+        ],
+        "meanRGBDifference": 6.78
+      },
+      {
+        "frame": 4,
+        "leftAlpha16Rows": 97,
+        "rightAlpha16Rows": 89,
+        "sharedAlpha16Rows": 89,
+        "centerEdgeAlpha": [
+          242,
+          151
+        ],
+        "meanRGBDifference": 13.09
+      },
+      {
+        "frame": 5,
+        "leftAlpha16Rows": 88,
+        "rightAlpha16Rows": 78,
+        "sharedAlpha16Rows": 78,
+        "centerEdgeAlpha": [
+          251,
+          32
+        ],
+        "meanRGBDifference": 31.14
+      }
+    ],
+    "alphaBoundsThreshold": 16,
+    "brightCoreThreshold": {
+      "redGreaterThan": 220,
+      "greenGreaterThan": 180,
+      "alphaAtLeast": 128
+    },
+    "coreAnchors": {
+      "mouth": [
+        {
+          "frame": 0,
+          "firstBrightCoreX": 34,
+          "firstBrightCoreY": 170.5,
+          "lastBrightCoreX": 295,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 168,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 1,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 166,
+          "lastBrightCoreX": 294,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 169,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 2,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 168,
+          "lastBrightCoreX": 294,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 167.0,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 3,
+          "firstBrightCoreX": 26,
+          "firstBrightCoreY": 170,
+          "lastBrightCoreX": 292,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 167,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 4,
+          "firstBrightCoreX": 29,
+          "firstBrightCoreY": 170.0,
+          "lastBrightCoreX": 291,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 170,
+              "coreAlpha": 251
+            }
+          }
+        },
+        {
+          "frame": 5,
+          "firstBrightCoreX": 29,
+          "firstBrightCoreY": 170,
+          "lastBrightCoreX": 291,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 166.5,
+              "coreAlpha": 251
+            }
+          }
+        }
+      ],
+      "body": [
+        {
+          "frame": 0,
+          "firstBrightCoreX": 6,
+          "firstBrightCoreY": 152.0,
+          "lastBrightCoreX": 295,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 152.0,
+              "coreAlpha": 249
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 153,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 1,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 153,
+          "lastBrightCoreX": 294,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 152.5,
+              "coreAlpha": 250
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 152,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 2,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 149,
+          "lastBrightCoreX": 295,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 148.0,
+              "coreAlpha": 253
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 147.0,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 3,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 151,
+          "lastBrightCoreX": 295,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 152.0,
+              "coreAlpha": 252
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 149,
+              "coreAlpha": 252
+            }
+          }
+        },
+        {
+          "frame": 4,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 152.0,
+          "lastBrightCoreX": 294,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 153.0,
+              "coreAlpha": 251
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 148.5,
+              "coreAlpha": 251
+            }
+          }
+        },
+        {
+          "frame": 5,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 151.0,
+          "lastBrightCoreX": 291,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 151.0,
+              "coreAlpha": 252
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 144.0,
+              "coreAlpha": 250
+            }
+          }
+        }
+      ],
+      "tip": [
+        {
+          "frame": 0,
+          "firstBrightCoreX": 6,
+          "firstBrightCoreY": 147.0,
+          "lastBrightCoreX": 215,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 147.0,
+              "coreAlpha": 247
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        },
+        {
+          "frame": 1,
+          "firstBrightCoreX": 3,
+          "firstBrightCoreY": 147.0,
+          "lastBrightCoreX": 217,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 147.0,
+              "coreAlpha": 247
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        },
+        {
+          "frame": 2,
+          "firstBrightCoreX": 4,
+          "firstBrightCoreY": 146,
+          "lastBrightCoreX": 219,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 146,
+              "coreAlpha": 252
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        },
+        {
+          "frame": 3,
+          "firstBrightCoreX": 1,
+          "firstBrightCoreY": 148,
+          "lastBrightCoreX": 216,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 148,
+              "coreAlpha": 252
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        },
+        {
+          "frame": 4,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 146.0,
+          "lastBrightCoreX": 216,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 148,
+              "coreAlpha": 251
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        },
+        {
+          "frame": 5,
+          "firstBrightCoreX": 0,
+          "firstBrightCoreY": 147,
+          "lastBrightCoreX": 213,
+          "joiningBands": {
+            "left": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": 150.0,
+              "coreAlpha": 251
+            },
+            "right": {
+              "inset": 8,
+              "width": 6,
+              "brightCoreY": null,
+              "coreAlpha": null
+            }
+          }
+        }
+      ]
+    },
+    "seamRecommendation": {
+      "sourceEdgeInset": 8,
+      "reason": "Outer atlas borders are alpha-feathered; at frame0 body-left center alpha9 and frame5 body-right center alpha32. An inset sampling band has stronger core alpha. Exact pixel-periodic seamlessness is not asserted.",
+      "mouthJoinYRange": [
+        166.5,
+        170
+      ],
+      "bodyJoinYRange": [
+        147,
+        153
+      ],
+      "tipJoinYRange": [
+        146,
+        148
+      ],
+      "bodyInsetJoinYRange": [
+        144,
+        153
+      ],
+      "tipInsetJoinYRange": [
+        146,
+        150
+      ],
+      "insetCoreAlphaRange": [
+        249,
+        253
+      ]
+    },
+    "mouthTipBand": {
+      "cellLocalX": [
+        30,
+        42
+      ],
+      "brightCoreY": [
+        170.5,
+        171.0,
+        170.5,
+        170.0,
+        170,
+        170
+      ],
+      "note": "Stable narrow-core sample away from antialiased outer atlas edges; not an authored skeleton anchor."
+    }
+  },
+  "provenance": {
+    "generator": "image_gen",
+    "sourceFile": "/workspace/generated_images/exec-a0483046-6177-45d3-b902-3ff977448b70.png",
+    "sha256": "caefdbff850eb708692e209681dfaf6a0ca8208f3fe1e3ebebef8d1186c531f1",
+    "processing": "Copied byte-for-byte, without cropping, resizing or editing image pixels."
+  }
+}

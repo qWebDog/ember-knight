@@ -89,8 +89,7 @@ dialog{width:min(380px,calc(100% - 32px));max-height:calc(var(--app-height) - 32
 .battlefield .enemy-dragon.is-target:after{bottom:0}
 @media(max-width:700px){.battlefield .fighter.enemy-dragon{width:73px;height:78px}.battlefield .enemy-dragon canvas:not(.status-effect){width:127px!important;bottom:4px}.battlefield .enemy-dragon .enemy-health{top:-9px}}
 
-/* Dragon fire uses the SAME animated 64x64 fire spell as the Mage.
- * Five separate short-lived projectiles; no continuous fire strip. */
+/* The opt-in ice preview retains its original separate magic projectiles. */
 .battlefield .spell-projectile[data-dragon-volley="true"]{
   z-index:650;
   width:calc(var(--enemy-size)*.75);
@@ -178,3 +177,6 @@ dialog{width:min(380px,calc(100% - 32px));max-height:calc(var(--app-height) - 32
 
 /* No decorative crossed-swords marker in the battle area. */
 .encounter-marker{display:none!important}
+
+/* One tiled stream per fire breath; actual mouth/target geometry is owned by JS. */
+.battlefield .dragon-breath{position:absolute;z-index:601;pointer-events:none;image-rendering:pixelated;max-width:none;filter:none;animation:none;transform-origin:0 50%}
