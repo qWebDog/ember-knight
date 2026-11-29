@@ -55,7 +55,9 @@ async function settled(page,{reducedMotion=false}={}){
       await assertGeometry(page,scenario.width,scenario.height);assert.equal(await page.evaluate(()=>window.__battle?.getState().elapsed||0),0);
       const before=await page.locator('#preloader-percent').innerText();await page.waitForTimeout(150);assert.equal(await page.locator('#preloader').isVisible(),true);assert.notEqual(await page.locator('#preloader-percent').innerText(),'100%');assert.equal(await page.evaluate(()=>window.__battle?.getState().elapsed||0),0);
       if(scenario.url==='/'){await page.evaluate(()=>{window.__autoClicks=0;document.getElementById('auto-button').addEventListener('click',()=>window.__autoClicks++);});const b=await page.locator('#auto-button').boundingBox();await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);assert.equal(await page.evaluate(()=>window.__autoClicks),0);}
-      assert.ok(before.endsWith('%'));await page.screenshot({path:'/tmp/ember-preloader-'+name+'-'+scenario.name+'.png'});release.resolve();
+      // A screenshot waits for document.fonts.ready in Playwright 1.51;
+      // that may wait for the deliberately held image and deadlock this test.
+      assert.ok(before.endsWith('%'));release.resolve();
       if(scenario.retry){
        await page.waitForFunction(()=>document.getElementById('preloader').dataset.state==='error');assert.equal(await page.evaluate(()=>window.__battle?.getState().elapsed||0),0);assert.equal(await page.locator('#preloader-retry').isVisible(),true);
        await page.evaluate(()=>{document.getElementById('preloader-label').textContent='Не удалось загрузить изображение леса. Проверь соединение с интернетом и повтори загрузку приключения.';});await assertGeometry(page,scenario.width,scenario.height);
