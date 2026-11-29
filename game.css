@@ -180,3 +180,6 @@ dialog{width:min(380px,calc(100% - 32px));max-height:calc(var(--app-height) - 32
 
 /* One tiled stream per fire breath; actual mouth/target geometry is owned by JS. */
 .battlefield .dragon-breath{position:absolute;z-index:601;pointer-events:none;image-rendering:pixelated;max-width:none;filter:none;animation:none;transform-origin:0 50%}
+
+/* Keep the wave label literary, but its counter crisp and easy to scan. */
+#wave-number{font-family:Manrope,system-ui,sans-serif;font-size:.82em;font-weight:800;font-variant-numeric:lining-nums tabular-nums;font-feature-settings:"lnum" 1,"tnum" 1;letter-spacing:-.035em;line-height:1}

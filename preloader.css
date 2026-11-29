@@ -1,0 +1,31 @@
+/* Shared first-paint screen: no image or web-font requests of its own. */
+#preloader.preloader{isolation:isolate;overflow:hidden;opacity:1;transition:opacity .24s ease;padding:max(24px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at 50% 37%,#38523655,transparent 61%),repeating-linear-gradient(125deg,#afad6b03 0 1px,transparent 1px 30px),#102018!important;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center}
+.preloader:before,.preloader:after{content:"";position:absolute;pointer-events:none;z-index:-1}
+.preloader:before{inset:12px;border:1px solid #78845228;clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 20px,100% calc(100% - 20px),calc(100% - 20px) 100%,20px 100%,0 calc(100% - 20px),0 20px)}
+.preloader:after{left:50%;top:50%;width:min(74vw,440px);height:min(74vw,440px);border:1px solid #b6ae6b08;border-radius:50%;transform:translate(-50%,-54%);box-shadow:0 0 0 28px #89915f03,0 0 0 70px #89915f02}
+.preloader-inner{position:relative;min-width:0;width:min(340px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center}
+.preloader-sigil{flex:none;width:96px;height:96px;filter:drop-shadow(0 0 20px #d6a45b15);animation:preloader-ember-breathe 2.8s ease-in-out infinite}
+.preloader-sigil svg{display:block;width:100%;height:100%;overflow:visible;stroke-linecap:round;stroke-linejoin:round}
+.preloader-core{animation:preloader-core-glow 2.8s ease-in-out infinite}
+.preloader-brand{font:400 36px/40px Georgia,"Times New Roman",serif;letter-spacing:10px;text-indent:10px;color:#ead8aa;margin:18px 0 0;text-shadow:0 2px 0 #09180f}
+.preloader-caption{margin:7px 0 0;font:600 10px/14px system-ui,sans-serif;letter-spacing:2px;color:#819176}
+.preloader-progress{width:100%;min-width:0;margin-top:32px}
+.preloader-status{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;min-width:0;font:400 14px/20px system-ui,sans-serif;text-align:left;color:#b6c2a3}
+#preloader-label{min-width:0;overflow-wrap:anywhere}
+#preloader-percent{flex:none;color:#d9bd84;font-weight:600;font-variant-numeric:tabular-nums}
+#preloader .preloader-bar{position:relative;overflow:hidden;height:8px;margin-top:12px;padding:1px;border:1px solid #7a805555;border-radius:2px;background:#0a1b12;box-shadow:0 1px 0 #d4ca8a0a}
+#preloader .preloader-fill{height:100%;width:0;background:linear-gradient(90deg,#7f9958,#d0b77a);box-shadow:0 0 9px #d5b46c33;transition:width .16s ease;max-width:100%}
+.preloader-retry{flex:none;min-height:44px;max-width:100%;margin:20px 0 0;padding:10px 22px;border:1px solid #bea46c;border-radius:4px;background:linear-gradient(#4d623b,#2f472d);box-shadow:0 2px 0 #07160f;color:#efdeb7;font:600 14px/20px system-ui,sans-serif;text-align:center;cursor:pointer}
+.preloader-retry:hover{border-color:#ecd39c;filter:brightness(1.1)}
+.preloader-retry:focus-visible{outline:2px solid #f0d49b;outline-offset:4px}
+.preloader-retry:disabled{opacity:.6;cursor:default}
+.preloader[data-state="error"] .preloader-sigil,.preloader[data-state="error"] .preloader-core{animation:none}
+.preloader[data-state="error"] .preloader-rune{stroke:#b77f5c}
+.preloader[data-state="error"] #preloader-label{color:#e0b99b}
+.preloader[data-state="complete"] .preloader-sigil{filter:drop-shadow(0 0 22px #e4c68635)}
+#preloader.preloader.is-leaving{opacity:0;pointer-events:none}
+.preloader[hidden],.preloader [hidden]{display:none!important}
+@keyframes preloader-ember-breathe{0%,100%{filter:drop-shadow(0 0 16px #d6a45b15)}50%{filter:drop-shadow(0 0 23px #d6a45b33)}}
+@keyframes preloader-core-glow{0%,100%{opacity:.78}50%{opacity:1}}
+@media(max-height:420px){.preloader-inner{width:min(380px,100%)}.preloader-sigil{width:48px;height:48px}.preloader-brand{font-size:28px;line-height:30px;letter-spacing:8px;text-indent:8px;margin-top:10px}.preloader-caption{display:none}.preloader-progress{margin-top:18px}.preloader-status{font-size:13px;line-height:18px}.preloader-bar{margin-top:10px}.preloader-retry{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){.preloader,.preloader-sigil,.preloader-core,.preloader-fill{animation:none!important;transition:none!important}}
