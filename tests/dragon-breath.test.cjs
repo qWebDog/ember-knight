@@ -49,7 +49,7 @@ test('dragon holds its physical attack until the wolf actually reaches melee dis
  assert.equal(reached.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length,0);
 });
 
-test('after defeating the wolf the dragon switches to five mouth-fire volleys against hero only',()=>{
+test('after defeating the wolf one continuous dragon breath has five damage pulses against hero only',()=>{
  const b=bossFight({wolfHp:4000});
  const swipes=b.advance(5.6,available);
  assert.equal(swipes.filter(e=>e.type==='attack'&&e.projectile==='claw').length,2);
@@ -78,7 +78,7 @@ test('after defeating the wolf the dragon switches to five mouth-fire volleys ag
  assert.equal(b.state.hero.hp,9000);
 });
 
-test('unequipped wolf also causes five flames directed only at hero',()=>{
+test('without an equipped wolf the continuous breath has five damage pulses directed only at hero',()=>{
  const b=bossFight();
  b.setCompanionEnabled(false);
  assert.equal(b.state.enemyTargetId,'hero');
@@ -105,7 +105,7 @@ test('pause during breathing holds all later cast and impact events',()=>{
  assert.equal(b.state.hero.hp,9000);
 });
 
-test('killing dragon mid-breath cancels unreleased volleys and in-flight fire damage',()=>{
+test('killing dragon mid-breath cancels unreleased pulses and pending fire damage',()=>{
  const b=bossFight();
  b.setCompanionEnabled(false);
  const first=b.advance(2.8,available);
@@ -139,7 +139,7 @@ test('dragon mouth is anchored to native frame pixels and follows rendered respo
  const flipped=dragon.mouthAt(desktop,{...frame,direction:'right'});
  assert.ok(flipped.x>desktop.left+desktop.width*.6);
 });
-test('dragon flame salvo does not alter the existing non-dragon spell and bow behavior',()=>{
+test('dragon breath pulses do not alter the existing non-dragon spell and bow behavior',()=>{
  const base=combat.createBattle({heroWeapon:'bow',heroProjectile:'arrow',heroDamage:1});
  const tick=base.getArrowSchedule()[0].at;
  base.advance(2.4);
@@ -154,7 +154,7 @@ test('dragon flame salvo does not alter the existing non-dragon spell and bow be
  assert.equal(casts[0].at,9.0);
 });
 
-test('five dragon fireballs form one finite volley with a clear pause before the next volley',()=>{
+test('five dragon damage pulses form one finite breath with a clear pause before the next breath',()=>{
  const b=bossFight();b.setCompanionEnabled(false);
  let events=b.advance(5.5,available);
  const spells=events.filter(e=>e.type==='cast'&&e.sourceId==='dragon');

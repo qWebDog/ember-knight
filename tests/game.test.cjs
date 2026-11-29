@@ -66,7 +66,7 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
       return [node('.dialog-close'), node('.dialog-action')];
     }
     getContext() {
-      return {clearRect() {},fillRect(){},save(){},restore(){},translate(){},scale(){},rotate(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage:(image, sx, sy, sw, sh, ...destination) => {
+      return {canvas:this,clearRect() {},fillRect(){},save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},rect(){},clip(){},setTransform(){},getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){},drawImage:(image, sx, sy, sw, sh, ...destination) => {
         if(sw!==undefined)assert.ok(sx >= 0 && sy >= 0 && sx + sw <= image.width && sy + sh <= image.height,
           `crop exceeds ${image.src}: ${[sx,sy,sw,sh]}`);
         this.draws.push({src:image.src, crop:[sx,sy,sw,sh], destination});
@@ -180,8 +180,9 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
     vm.runInContext(fs.readFileSync(path.join(dist,'equipment.js'),'utf8'),context,{filename:'equipment.js'});
     vm.runInContext(fs.readFileSync(path.join(dist,'companion.js'),'utf8'),context,{filename:'companion.js'});
   }
-  if(dragonBoss)vm.runInContext(fs.readFileSync(path.join(dist,'dragon.js'),'utf8'),
-    context,{filename:'dragon.js'});
+  if(dragonBoss){
+    for(const file of ['dragon.js','dragon-flame.js'])vm.runInContext(fs.readFileSync(path.join(dist,file),'utf8'),context,{filename:file});
+  }
   const createBattle = window.EmberCombat.createBattle;
   window.EmberCombat.createBattle = options => {
     battle = createBattle({...options,skeletonSwordsEnabled:mixedWave,...combatOptions});
@@ -250,6 +251,8 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
   function spellState() {
     return spells().map(element=>({magic:element.dataset.magic,phase:element.dataset.phase,left:element.style.left,top:element.style.top,transform:element.style.transform,width:element.width,height:element.height,draws:element.draws.length,lastDraw:element.draws.at(-1)}));
   }
+  function flames() { return node('.battlefield').children.filter(element=>element.className==='dragon-breath'); }
+  function flameState() { return flames().map(element=>({dataset:{...element.dataset},width:element.width,height:element.height,style:{...element.style},lastDraw:element.draws.at(-1)})); }
   function statusCanvases(id) {
     return (id?[id]:actorIds).flatMap(actorId=>node(`[data-fighter="${actorId}"]`).children.filter(element=>element.className==='status-effect'));
   }
@@ -274,7 +277,7 @@ function createHarness({skin = 'bronze', preference, search = '', weapon, outfit
     resizeCallbacks.forEach(callback => callback());
   }
   return {node,storage,get battle(){return battle;},
-    get skillMount(){return skillMount;}, get progression(){return skillMount.store;}, loadedPaths, document, state, events, actorIds, enemyIds, restartStates, get runCount(){return restarts+1;}, loadNextImage, loadAllImages, runFor, runUntil, frame, heroX, orcX, footY, depth, inMeleeRange, spells, spellState, statusCanvases, statusState, visualState, resizeField};
+    get skillMount(){return skillMount;}, get progression(){return skillMount.store;}, loadedPaths, document, state, events, actorIds, enemyIds, restartStates, get runCount(){return restarts+1;}, loadNextImage, loadAllImages, runFor, runUntil, frame, heroX, orcX, footY, depth, inMeleeRange, spells, spellState, flames, flameState, statusCanvases, statusState, visualState, resizeField};
 }
 function runFramesUntil(ui, condition, maxSeconds=5) {
   for(let count=0;!condition() && count<Math.ceil(maxSeconds*1000/16);count++)ui.frame(16);
@@ -296,7 +299,7 @@ function inReach(ui,id){return Math.abs(actorX(ui,id)-ui.heroX())<=ui.node('[dat
 function kills(ui){return ui.events.filter(event=>event.type==='death'&&event.id!=='hero');}
 function wallet(ui){return Number(ui.storage.get('ember.test.gold.v1')||0);}
 function sceneSnapshot(ui){const fade=ui.node(html.includes('id="scene-fade"')?'#scene-fade':'.scene-fade');return {opacity:Number(fade.style.opacity||0),phase:fade.dataset.phase||'',resultHidden:ui.node('#battle-result').hidden,title:ui.node('#result-title').textContent};}
-function fullSnapshot(ui){return {combat:ui.state(),scene:sceneSnapshot(ui),spells:ui.spellState(),statuses:ui.statusState(),actors:ui.actorIds.map(id=>({id,x:actorX(ui,id),depth:ui.depth(id),footY:ui.footY(id),lane:ui.node(`[data-fighter="${id}"]`).dataset.lane,z:ui.node(`[data-fighter="${id}"]`).style.zIndex,hidden:ui.node(`[data-fighter="${id}"]`).hidden,motion:ui.node(`[data-fighter="${id}"]`).dataset.motion,draws:ui.node(id==='hero'?'#player-sprite':`#enemy-${id}`).draws.length,last:ui.node(id==='hero'?'#player-sprite':`#enemy-${id}`).draws.at(-1)}))};}
+function fullSnapshot(ui){return {combat:ui.state(),scene:sceneSnapshot(ui),spells:ui.spellState(),flames:ui.flameState(),statuses:ui.statusState(),actors:ui.actorIds.map(id=>({id,x:actorX(ui,id),depth:ui.depth(id),footY:ui.footY(id),lane:ui.node(`[data-fighter="${id}"]`).dataset.lane,z:ui.node(`[data-fighter="${id}"]`).style.zIndex,hidden:ui.node(`[data-fighter="${id}"]`).hidden,motion:ui.node(`[data-fighter="${id}"]`).dataset.motion,draws:ui.node(id==='hero'?'#player-sprite':`#enemy-${id}`).draws.length,last:ui.node(id==='hero'?'#player-sprite':`#enemy-${id}`).draws.at(-1)}))};}
 
 test('Warrior, Archer and Mage walk in from the left screen edge before the fight starts',async()=>{
  for(const selection of [
@@ -1271,47 +1274,33 @@ test('animated Red Dragon boss appears after the old three waves with flapping w
  assert.equal(ui.events.filter(e=>e.type==='death'&&e.id==='dragon').length,1);
 });
 
-test('dragon hovers and fires five separate Mage-style fireballs from its mouth',async()=>{
+function assertFlameMouth(ui,beam){
+ const atlas=require('../dist/dragon.js'),draw=ui.node('#enemy-dragon').draws.at(-1);
+ const frame={frame:Math.floor(draw.crop[1]/161)*4+Math.floor(draw.crop[0]/205),direction:'left'};
+ const mouth=atlas.mouthAt(ui.node('#enemy-dragon').getBoundingClientRect(),frame),field=ui.node('.battlefield').getBoundingClientRect();
+ almost(Number(beam.dataset.muzzleX),mouth.x-field.left,1e-6,'the stream starts at the current native mouth pixel');
+ almost(Number(beam.dataset.muzzleY),mouth.y-field.top,1e-6,'the stream follows the current mouth height');
+}
+function assertFlameBodyTarget(ui,beam){
+ const target=ui.node('[data-fighter="hero"]').getBoundingClientRect(),field=ui.node('.battlefield').getBoundingClientRect();
+ almost(Number(beam.dataset.impactX),target.left+target.width*.5-field.left,1e-6);
+ almost(Number(beam.dataset.impactY),target.top+target.height*.55-field.top,1e-6);
+}
+
+test('dragon draws one connected mouth stream for the entire five-pulse damage salvo',async()=>{
  const ui=createHarness({weapon:'bow',outfit:'wanderer',dragonBoss:true,wolfEquipped:false,
    combatOptions:{heroDamage:300,heroMaxHp:18000}});
- await ui.loadAllImages();
- ui.runUntil(()=>ui.state().waveIndex===3,45);
- ui.battle.updateHeroStats({heroDamage:1});
- const dragonActor=ui.node('[data-fighter="dragon"]');
- const startX=Number.parseFloat(dragonActor.style.left);
- ui.runFor(.7);
- assert.equal(Number.parseFloat(dragonActor.style.left),startX);
- assert.ok(ui.node('#enemy-dragon').draws.length>=4,'dragon still flaps its wings while flying');
- const orbs=()=>ui.node('.battlefield').children.filter(el=>
-   el.className==='spell-projectile'&&el.dataset.dragonVolley==='true');
+ await ui.loadAllImages();ui.runUntil(()=>ui.state().waveIndex===3,45);ui.battle.updateHeroStats({heroDamage:1});
+ const actor=ui.node('[data-fighter="dragon"]'),startX=Number.parseFloat(actor.style.left);
+ ui.runFor(.7);assert.equal(Number.parseFloat(actor.style.left),startX);assert.ok(ui.node('#enemy-dragon').draws.length>=4);
  ui.runUntil(()=>ui.events.some(e=>e.type==='cast'&&e.sourceId==='dragon'),12);
- assert.ok(orbs().length>=1,'first fireball is rendered');
- const first=orbs()[0],mouth=ui.node('#enemy-dragon').getBoundingClientRect();
- const atlas=require('../dist/dragon.js');
- const draw=ui.node('#enemy-dragon').draws.at(-1);
- const frame={frame:Math.floor(draw.crop[1]/161)*4+Math.floor(draw.crop[0]/205),direction:'left'};
- const point=atlas.mouthAt(mouth,frame),field=ui.node('.battlefield').getBoundingClientRect();
- assert.ok(Math.abs(Number(first.dataset.muzzleX)-(point.x-field.left))<9,
-   'fireball launches from the animated mouth, not the torso');
- assert.ok(Math.abs(Number(first.dataset.muzzleY)-(point.y-field.top))<9,
-   'fireball launches at mouth height');
- assert.equal(first.dataset.magic,'fire');
- assert.equal(first.dataset.burst,'0');
- assert.ok(['flight','impact'].includes(first.dataset.phase));
- ui.runUntil(()=>ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length>=5,10);
- const casts=ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').slice(0,5);
- assert.deepEqual(casts.map(e=>e.burstIndex),[0,1,2,3,4]);
- assert.equal(Number.parseFloat(dragonActor.style.left),startX);
- assert.ok(orbs().every(el=>el.className==='spell-projectile'),
-   'no continuous fire beam is drawn');
- ui.runFor(.8);
- assert.equal(orbs().length,0,'every fireball expires before the next volley starts');
- assert.equal(ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length,5,
-   'dragon pauses between distinct salvos');
- const hits=ui.events.filter(e=>e.type==='attack'&&e.sourceId==='dragon');
- assert.equal(hits.length,5,'each of the five magic shots deals engine-confirmed damage');
- assert.ok(hits.every(e=>e.damage===600));
- assert.equal(hits.reduce((sum,e)=>sum+e.damage,0),3000);
+ assert.equal(ui.flames().length,1);const beam=ui.flames()[0];runFramesUntil(ui,()=>Number(beam.dataset.tiles)>1,1);assertFlameMouth(ui,beam);assertFlameBodyTarget(ui,beam);
+ assert.equal(beam.dataset.source,'dragon');assert.equal(beam.dataset.target,'hero');assert.ok(beam.draws.some(d=>d.src==='assets/magic/dragon-flame-stream.png'));assert.ok(Number(beam.dataset.tiles)>1);
+ while(ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length<5){ui.frame(20);assert.equal(ui.flames().length,1,'pulse events must never split the connected stream');assert.equal(ui.flames()[0],beam);assertFlameMouth(ui,beam);}
+ const casts=ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon');assert.deepEqual(casts.map(e=>e.burstIndex),[0,1,2,3,4]);assert.equal(Number.parseFloat(actor.style.left),startX);
+ assert.equal(ui.spells().filter(el=>el.dataset.source==='dragon').length,0,'the dragon no longer creates separate Mage orbs');
+ ui.runFor(.8);assert.equal(ui.flames().length,0,'the finite stream expires before the next salvo');assert.equal(ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length,5);
+ const hits=ui.events.filter(e=>e.type==='attack'&&e.sourceId==='dragon');assert.equal(hits.length,5);assert.ok(hits.every(e=>e.damage===600));assert.equal(hits.reduce((sum,e)=>sum+e.damage,0),3000);
 });
 
 test('hovering dragon hits equipped wolf with claws, not with persistent fire',async()=>{
@@ -1336,7 +1325,7 @@ test('hovering dragon hits equipped wolf with claws, not with persistent fire',a
    'dragon stays hovering while swiping at the wolf');
 });
 
-test('dragon fireballs disappear instantly when dragon dies during a salvo',async()=>{
+test('the dragon stream disappears instantly when its source dies during a salvo',async()=>{
  const ui=createHarness({weapon:'bow',outfit:'wanderer',dragonBoss:true,wolfEquipped:false,
    combatOptions:{heroDamage:300,heroMaxHp:18000}});
  await ui.loadAllImages();
@@ -1344,19 +1333,19 @@ test('dragon fireballs disappear instantly when dragon dies during a salvo',asyn
  ui.battle.updateHeroStats({heroDamage:1});
  ui.runUntil(()=>ui.events.some(e=>e.type==='cast'&&e.sourceId==='dragon'),14);
  ui.runFor(.1);
- const visible=()=>ui.node('.battlefield').children.filter(el=>el.className==='spell-projectile'&&el.dataset.dragonVolley==='true');
+ const visible=()=>ui.flames();
  assert.ok(visible().length>0,'fire exists while dragon is alive and exhaling');
  ui.battle.updateHeroStats({heroDamage:20000});
  ui.runUntil(()=>ui.events.some(e=>e.type==='death'&&e.id==='dragon'),3);
  assert.equal(ui.state().phase,'victory');
- assert.equal(visible().length,0,'every fireball is removed in the death event, not at timeout');
+ assert.equal(visible().length,0,'the stream is removed in the death event, not at timeout');
  const casts=ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length;
  const hits=ui.events.filter(e=>e.type==='attack'&&e.sourceId==='dragon').length;
  const hp=ui.state().hero.hp;
  ui.runFor(1.4);
  assert.equal(visible().length,0,'fire cannot linger during the result transition');
  assert.equal(ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon').length,casts,
-   'no extra fireball volleys after the boss is killed');
+   'no extra flame pulses after the boss is killed');
  assert.equal(ui.events.filter(e=>e.type==='attack'&&e.sourceId==='dragon').length,hits);
  assert.equal(ui.state().hero.hp,hp,'no hidden damage from vanished fire');
 });
@@ -1436,7 +1425,7 @@ test('dragon visibly descends toward wolf before claw strike and climbs back up 
  assert.ok(ui.events.some(e=>e.sourceId==='dragon'&&e.breath&&e.targetId==='hero'));
 });
 
-test('Red Dragon keeps jaws open continuously across all five fireballs, then closes between salvos',async()=>{
+test('Red Dragon keeps jaws open through the continuous five-pulse stream and its finite afterglow',async()=>{
  const ui=createHarness({weapon:'bow',outfit:'wanderer',dragonBoss:true,wolfEquipped:false,
    combatOptions:{heroDamage:300,heroMaxHp:18000}});
  await ui.loadAllImages();
@@ -1446,7 +1435,7 @@ test('Red Dragon keeps jaws open continuously across all five fireballs, then cl
  const sprite=ui.node('#enemy-dragon');
  const casts=()=>ui.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon');
  ui.runUntil(()=>casts().length===1,13);
- assert.equal(body.dataset.motion,'breath','dragon opens its mouth at first fireball');
+ assert.equal(body.dataset.motion,'breath','dragon opens its mouth at the first flame pulse');
  assert.equal(body.dataset.breathing,'true');
  assert.deepEqual(sprite.draws.at(-1).crop.slice(0,2),[0,483]);
  const historyStart=body.motionHistory.length;
@@ -1466,13 +1455,15 @@ test('Red Dragon keeps jaws open continuously across all five fireballs, then cl
      'a new cast never restarts the closed-mouth flight sprite');
  }
  assert.ok(body.motionHistory.slice(historyStart).every(m=>m==='breath'),
-   'no closed-mouth flying or hit frame between five successive fireballs');
+   'no closed-mouth flying or hit frame between five successive pulses');
  ui.runFor(.1);
  assert.equal(body.dataset.motion,'breath',
-   'dragon keeps mouth open briefly after launching the last fireball');
- ui.runFor(.25);
+   'dragon keeps its mouth open after emitting the last pulse');
+ const end=casts().at(-1).impactAt+casts().at(-1).impactDuration;
+ runFramesUntil(ui,()=>ui.state().elapsed>=end-.05,1);assert.equal(body.dataset.breathing,'true','the jaw remains open while the last pulse and afterglow are visible');
+ runFramesUntil(ui,()=>ui.state().elapsed>=end,1);
  assert.equal(body.dataset.breathing,'false',
-   'dragon ends the open-mouth pose after the completed salvo');
+   'dragon ends the open-mouth pose after the completed stream');
  assert.equal(body.dataset.motion,'fly',
    'normal flight resumes in the gap before the next salvo');
  assert.equal(casts().length,5,'no sixth shot is triggered by the new pose');
@@ -1560,7 +1551,7 @@ test('dragon magic shatters at shield, only unabsorbed damage reaches hero',asyn
  ui.runUntil(()=>ui.events.some(e=>e.type==='sphere'&&e.sourceId==='dragon'),15);
  const absorbed=ui.events.find(e=>e.type==='sphere'&&e.sourceId==='dragon');assert.equal(absorbed.projectile,'magic');assert.ok(absorbed.castId);assert.equal(absorbed.absorbed,20);
  const burst=field.children.find(el=>el.className==='barrier-impact'&&el.dataset.castId===absorbed.castId);assert.ok(burst);assert.equal(burst.dataset.kind,'magic');assert.ok(burst.draws.some(d=>d.crop[1]===64));
- assert.ok(!ui.spells().some(el=>el.dataset.dragonVolley==='true'&&el.dataset.burst==='0'));
+ assert.equal(ui.flames().length,1,'breaking the sphere must not split or erase the whole volley');assertFlameMouth(ui,ui.flames()[0]);assertFlameBodyTarget(ui,ui.flames()[0]);
  ui.runUntil(()=>ui.events.some(e=>e.type==='sphere'&&e.sourceId==='dragon'&&e.broken),15);assert.equal(ui.state().hero.sphere.hp,0);assert.ok(ui.events.some(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.damage===580));
 });
 
@@ -1709,21 +1700,16 @@ test('Enemy arrow keeps its launch aim and passes the archer without damage on d
  assert.ok(Number.parseFloat(arrow.style.left)<Number(aim),'missed arrow continues along the original ray');
  runFramesUntil(ui,()=>!ui.node('.battlefield').children.includes(arrow),2);
 });
-test('Dragon projectiles retain their original aim while archer dodges',async()=>{
+test('the continuous dragon stream follows the current archer position while evasion damage remains engine-owned',async()=>{
  const ui=createHarness({weapon:'bow',outfit:'wanderer',dragonBoss:true,combatOptions:{heroDamage:300,heroMaxHp:18000,archer_evasion:5,dodgeRandom:()=>0}});
  await ui.loadAllImages();ui.runUntil(()=>ui.state().waveIndex===3,45);ui.battle.updateHeroStats({heroDamage:1});
- const aimed=new Map();let moved=false,missed=false;const initial=ui.heroX();
+ const initial=ui.heroX();let moved=false,missed=false;
  for(let i=0;i<1800&&!(moved&&missed);i++){
-   ui.frame(20);
-   for(const orb of ui.spells().filter(e=>e.dataset.dragonVolley==='true'&&e.dataset.aimX!==undefined)){
-     const aim=[orb.dataset.aimX,orb.dataset.aimY];
-     if(aimed.has(orb))assert.deepEqual(aim,aimed.get(orb),'fireball aim cannot follow the moving archer');
-     else aimed.set(orb,aim);
-     if(orb.dataset.missed==='true')missed=true;
-   }
-   if(ui.events.some(e=>e.type==='archerSkill'&&e.skill==='evasion'&&e.dodgeShot)&&Math.abs(ui.heroX()-initial)>1)moved=true;
+  ui.frame(20);for(const beam of ui.flames()){assertFlameMouth(ui,beam);assertFlameBodyTarget(ui,beam);}
+  if(ui.events.some(e=>e.type==='archerSkill'&&e.skill==='evasion'&&e.dodgeShot)&&Math.abs(ui.heroX()-initial)>1)moved=true;
+  missed=ui.events.some(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.evaded&&e.damage===0);
  }
- assert.ok(missed);assert.ok(moved);assert.ok(ui.events.some(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.evaded&&e.damage===0));
+ assert.ok(moved);assert.ok(missed,'visible retargeting cannot cancel the engine-confirmed evasion');
 });
 
 test('Archer skill shots select dedicated equipped LPC clips and keep original projectile timing',async()=>{
@@ -1963,4 +1949,55 @@ test('poison badge tracks real stacks and timer, coexists with bleed and freezes
  ui.runFor(1);assert.equal(poison().dataset.remaining,frozen);
  ui.node('#auto-button').click();ui.battle.updateHeroStats({heroDamage:1000});
  ui.runUntil(()=>!poison(),8);
+});
+
+async function startDragonStream(options={},liveStats={}){
+ const ui=createHarness({weapon:'bow',outfit:'wanderer',dragonBoss:true,...options,combatOptions:{heroDamage:300,heroMaxHp:18000,...options.combatOptions}});
+ await ui.loadAllImages();ui.runUntil(()=>ui.state().waveIndex===3,45);ui.battle.updateHeroStats({heroDamage:1,...liveStats});
+ runFramesUntil(ui,()=>ui.flames().length===1,15);return ui;
+}
+
+test('dragon stream growth and native frames freeze for auto, dialog and hidden pauses, and resize preserves active progress',async()=>{
+ const ui=await startDragonStream(),beam=ui.flames()[0];assert.equal(beam.dataset.phase,'grow');
+ const distance=()=>Math.hypot(Number(beam.dataset.impactX)-Number(beam.dataset.muzzleX),Number(beam.dataset.impactY)-Number(beam.dataset.muzzleY));
+ const progress=()=>Number(beam.dataset.length)/distance();const angle=()=>Math.atan2(Number(beam.dataset.impactY)-Number(beam.dataset.muzzleY),Number(beam.dataset.impactX)-Number(beam.dataset.muzzleX));
+ ui.node('#auto-button').click();const stopped=fullSnapshot(ui);ui.runFor(1);assert.deepEqual(fullSnapshot(ui),stopped);
+ const frame=beam.dataset.frame,fraction=progress(),thickness=beam.dataset.thickness,oldAngle=angle(),oldDistance=distance();
+ ui.resizeField(1180,64);ui.frame(0);assert.equal(ui.flames()[0],beam);assertFlameMouth(ui,beam);assertFlameBodyTarget(ui,beam);assert.equal(beam.dataset.frame,frame);almost(progress(),fraction,1e-6,'resize reprojects the same growth progress');assert.equal(beam.dataset.thickness,thickness);assert.ok(distance()>oldDistance);assert.ok(Math.abs(angle()-oldAngle)>.01);
+ ui.node('#auto-button').click();ui.frame(0);ui.frame(80);assert.ok(progress()>fraction);
+ ui.node('info:gold').click();const modal=fullSnapshot(ui);ui.runFor(1);assert.deepEqual(fullSnapshot(ui),modal);
+ ui.node('#game-dialog').close();ui.frame(0);ui.frame(80);ui.document.hidden=true;ui.document.dispatch('visibilitychange');const hidden=fullSnapshot(ui);ui.runFor(1);assert.deepEqual(fullSnapshot(ui),hidden);
+ ui.document.hidden=false;ui.document.dispatch('visibilitychange');ui.frame(0);ui.frame(80);assert.equal(ui.flames()[0],beam);assert.ok(Number(beam.dataset.length)>Number(stopped.flames[0].dataset.length));
+});
+
+test('dragon stream terminates on the visible sphere rim and switches to the body when a real pulse breaks it',async()=>{
+ const ui=await startDragonStream({weapon:'wand',outfit:'acolyte'},{heroSphereRank:1}),beam=ui.flames()[0],target=ui.node('[data-fighter="hero"]').getBoundingClientRect(),field=ui.node('.battlefield').getBoundingClientRect();
+ assert.ok(ui.state().hero.sphere.hp>0);assertFlameMouth(ui,beam);
+ const cx=target.left+target.width/2-field.left,cy=target.top+target.height/2-field.top,rx=target.width*1.5*50/128,ry=target.height*1.5*50/128,x=Number(beam.dataset.impactX),y=Number(beam.dataset.impactY);
+ almost(((x-cx)/rx)**2+((y-cy)/ry)**2,1,1e-6,'the flame touches the actual sphere ellipse');assert.ok((x-cx)*(Number(beam.dataset.muzzleX)-cx)+(y-cy)*(Number(beam.dataset.muzzleY)-cy)>0,'the near-facing rim receives the flame');
+ runFramesUntil(ui,()=>ui.events.some(e=>e.type==='sphere'&&e.sourceId==='dragon'),2);assert.equal(ui.state().hero.sphere.hp,0);assert.equal(ui.flames()[0],beam);assertFlameBodyTarget(ui,beam);assert.ok(ui.events.some(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.damage===580));
+});
+
+test('a blocked dragon pulse reaches the native shield contact while preserving the bastion damage reduction',async()=>{
+ const ui=await startDragonStream({weapon:'sword',outfit:'militia'},{warrior_bastion:5}),beam=ui.flames()[0];let contacted=false;
+ for(let index=0;index<180&&!contacted;index++){
+  ui.frame(10);const current=ui.flames()[0];if(!current)continue;
+  const hero=ui.node('[data-fighter="hero"]').getBoundingClientRect(),field=ui.node('.battlefield').getBoundingClientRect(),x=hero.left+hero.width*48/64-field.left,y=hero.top+hero.height*37/64-field.top;
+  contacted=Math.abs(Number(current.dataset.impactX)-x)<1e-6&&Math.abs(Number(current.dataset.impactY)-y)<1e-6;
+ }
+ assert.ok(contacted,'the sustained stream meets the shield for a blockable pulse');assert.equal(ui.flames()[0],beam);assertFlameMouth(ui,beam);
+ runFramesUntil(ui,()=>ui.events.some(e=>e.type==='block'&&e.sourceId==='dragon'&&e.skill==='bastion'),2);
+ const blocked=ui.events.find(e=>e.type==='block'&&e.sourceId==='dragon'&&e.skill==='bastion');assert.equal(blocked.blockedDamage,360);assert.ok(ui.events.some(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.at===blocked.at&&e.damage===240));
+});
+
+test('dragon stream clears on death/restart and keeps only already-emitted hero pulses when a wolf returns',async()=>{
+ const loss=await startDragonStream({}, {heroMaxHp:550});runFramesUntil(loss,()=>loss.state().phase==='defeat',2);assert.equal(loss.state().hero.hp,0);assert.equal(loss.flames().length,0);loss.runFor(.5);assert.equal(loss.flames().length,0);
+ const replay=await startDragonStream();replay.battle.restart();replay.frame(0);assert.equal(replay.state().waveIndex,0);assert.equal(replay.flames().length,0);replay.runFor(.2);assert.equal(replay.flames().length,0);
+ const returning=await startDragonStream({combatOptions:{companionMaxHp:5000}}),beam=returning.flames()[0];
+ const casts=()=>returning.events.filter(e=>e.type==='cast'&&e.sourceId==='dragon');runFramesUntil(returning,()=>casts().length===2,1);
+ const emitted=casts().length,expires=casts().at(-1).impactAt+casts().at(-1).impactDuration,hp=returning.state().hero.hp;
+ assert.equal(returning.state().enemyTargetId,'hero');returning.battle.setCompanionEnabled(true);returning.frame(0);assert.ok(returning.state().companion.hp>0);assert.equal(returning.state().enemyTargetId,'companion');
+ while(returning.state().elapsed<expires-.02){assert.equal(returning.flames()[0],beam,'already launched pulses retain a visible finite tail');assert.equal(beam.dataset.target,'hero','the tail never redirects at the wolf');assertFlameMouth(returning,beam);assertFlameBodyTarget(returning,beam);assert.equal(casts().length,emitted,'the wolf suppresses the unreleased pulses');returning.frame(10);}
+ runFramesUntil(returning,()=>returning.state().elapsed>=expires,.2);assert.equal(returning.flames().length,0);assert.ok(returning.state().companion.hp>0);assert.equal(casts().length,emitted);
+ const hits=returning.events.filter(e=>e.type==='attack'&&e.sourceId==='dragon'&&e.breath);assert.equal(hits.length,emitted);assert.ok(hits.every(e=>e.targetId==='hero'&&e.damage===600));assert.equal(returning.state().hero.hp,hp-600*emitted);
 });
